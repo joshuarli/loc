@@ -45,7 +45,7 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 	});
 	let can_sweep = can_sweep && language.column_one_comments.is_empty();
 	// A line starting with a marker isn't always a comment where the preprocessor reads it (`# define` in assembly).
-	let plain_comments = language.embedding.is_none() && !language.line_comments.is_empty() && !language.c_preprocessor;
+	let plain_comments = language.embedding.is_none() && !language.c_preprocessor;
 	let quick = matchers
 		.strings
 		.as_ref()
@@ -90,8 +90,6 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 		}
 		// Inside a comment or a string, lines holding none of the bytes that could end it stay inside it.
 		if can_sweep
-			&& pos > 0
-			&& !classifier.is_clear()
 			&& let Some(scanner) = &mut scanner
 			&& let Some((searched, with_text)) = classifier.what_ends_this(matchers)
 			&& BlockScanner::suits(searched.bytes())
@@ -102,6 +100,7 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 			}
 		}
 		let end = line_end(bytes, pos);
+		debug_assert!(end > pos, "count_text must consume a line on every pass");
 		// Lines end at a `\n`, which is never inside a multi-byte character, so each is valid UTF-8 on its own.
 		counts.add(classifier.classify_before(&text[pos..end], pos == 0, Some(&text[end..])));
 		pos = end;

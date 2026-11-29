@@ -1,6 +1,8 @@
 # Toolchain bump: edit rust-toolchain.toml only; this image reads the channel
 # from it.
 FROM alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+COPY --from=oci.17166969.xyz/owned-tools@sha256:aaec19e7a44cbc53b40db2d22093600ee888689b89be94da90e5398ed02f1883 /opt/laputa /opt/laputa
+ENV PATH=$PATH:/opt/laputa/bin
 
 # loc links no C libraries, so musl-linked LLVM tools are not needed;
 # the musl targets are built with `-Z build-std` and Rust's self-contained
@@ -9,10 +11,14 @@ RUN apk add --no-cache \
     bash=5.3.9-r1 \
     binutils=2.45.1-r1 \
     file=5.47-r2 \
-    gcc=15.2.0-r5 \
-    git=2.54.1-r0 \
     make=4.4.1-r4 \
     musl-dev=1.2.6-r3
+
+# Rust links host proc-macros against -lgcc_s, which only gcc's package symlinks; the C
+# compiler and linker driver is the owned clang.
+RUN apk add --no-cache libgcc=15.2.0-r5 \
+    && ln -s libgcc_s.so.1 /usr/lib/libgcc_s.so \
+    && ln -s /opt/laputa/bin/clang /usr/local/bin/cc
 
 # The workspace is mounted at /loc at run time and owned by the host user; git refuses to read it as dubious otherwise.
 RUN git config --system --add safe.directory /loc

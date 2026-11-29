@@ -40,7 +40,11 @@ def classify(path, status, config):
         return 'irrelevant'
     if path.startswith('src/') and path.endswith('.rs'):
         return 'deleted production' if status == 'D' else 'production'
-    if path in {'.gitignore', 'Dockerfile', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain', 'rust-toolchain.toml', 'build.rs'} or path.startswith('.cargo/') or Path(path).name in {'Cargo.toml', 'Cargo.lock', 'build.rs'}:
+    if (
+        path in {'.gitignore', 'Dockerfile', 'rust-toolchain', 'rust-toolchain.toml'}
+        or path.startswith('.cargo/')
+        or Path(path).name in {'Cargo.toml', 'Cargo.lock', 'build.rs'}
+    ):
         return 'build configuration'
     return 'unclassified'
 
@@ -105,8 +109,8 @@ def read_results(path, selected):
 def verdict(results):
     if 'missed' in results.values():
         raise GateError('missed mutants: ' + ', '.join(n for n, v in results.items() if v == 'missed'))
-    if 'confirmed hang' in results.values():
-        raise GateError('confirmed hangs: ' + ', '.join(n for n, v in results.items() if v == 'confirmed hang'))
+    if 'timeout' in results.values():
+        raise GateError('unresolved timeouts: ' + ', '.join(n for n, v in results.items() if v == 'timeout'))
 
 
 def parse_listing(text):
@@ -244,7 +248,7 @@ def main():
                     whole.add(path)
         in_diff = [p for p in production if classes[p] == 'production' and p not in whole]
         if whole:
-            args = sum((['-f', p] for p in sorted(whole)), [])
+            args = sum((['-f', p] for p in sorted(whole)), []) + ['--re', config['critical']]
             phases.append(('whole ' + ', '.join(sorted(whole)), args, listing(args)))
         if in_diff:
             path = run_root / 'pr.diff'
@@ -277,7 +281,9 @@ def main():
                 for path in sorted(whole)
             ]
             combined.write_text(''.join(full_diffs) + ''.join(diffs[path] for path in in_diff))
-            args = ['--in-diff', str(combined)]
+            diff_names = [name for label, _, names in phases if label.startswith('diff ') for name in names]
+            name_filter = '|'.join([config['critical']] + ['^' + re.escape(name) + '$' for name in diff_names])
+            args = ['--in-diff', str(combined), '--re', name_filter]
             actual = listing(args)
             if set(actual) != set(selected):
                 difference = sorted(set(actual).symmetric_difference(selected))

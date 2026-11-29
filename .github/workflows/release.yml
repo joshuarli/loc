@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
+      actions: read
     outputs:
       default_branch: ${{ steps.ref.outputs.default_branch }}
     steps:
@@ -40,7 +41,16 @@ jobs:
             exit 1
           fi
           echo "default_branch=$default_branch" >> "$GITHUB_OUTPUT"
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Require green CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          WORKFLOW: ${{ github.workflow }}
+        run: sh .github/workflows/scripts/require-green-ci.sh
   build:
     name: Build (${{ matrix.target }})
     needs: preflight

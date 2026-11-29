@@ -310,9 +310,6 @@ pub fn classify_line(line: &str, lang: &Language, comment_state: &mut CommentSta
 		if !clear && comment_state.string.is_some_and(|i| !lang.strings[i].multiline) {
 			comment_state.string = None;
 		}
-		if !clear {
-			comment_state.end_one_line_holes(lang);
-		}
 		return LineType::Blank;
 	}
 	if is_first_line && is_shebang_for(trimmed, lang) {
@@ -384,7 +381,7 @@ fn classify_markers(
 	}
 	if let Some(pos) = find_line_comment(line_remainder, lang, matchers) {
 		comment_state.end_line_comment(trimmed, lang);
-		if pos > 0 && contains_non_whitespace(&line_remainder[..pos]) {
+		if contains_non_whitespace(&line_remainder[..pos]) {
 			has_code = true;
 		}
 		return if has_code { LineType::Code } else { LineType::Comment };
@@ -696,6 +693,8 @@ mod tests {
 	#[case::ruby_hole_holding_a_quote("Ruby", &["s = \"#{h[\"k\"] + '\"'}\" # c", "# c"], &[LineType::Code, LineType::Comment])]
 	#[case::swift_hole("Swift", &["let s = \"\\(a ? \"x\" : \"y\")\" // c", "// c"], &[LineType::Code, LineType::Comment])]
 	#[case::kotlin_one_line_hole_ends_with_line("Kotlin", &["val s = \"${a", "// c"], &[LineType::Code, LineType::Comment])]
+	#[case::kotlin_one_line_hole_ends_at_a_blank_line("Kotlin", &["val s = \"${a \\", "", "b}", "// c"], &[LineType::Code, LineType::Blank, LineType::Code, LineType::Comment])]
+	#[case::swift_one_line_hole_ends_at_a_blank_line("Swift", &["let s = \"\\(a \\", "", "b)", "// c"], &[LineType::Code, LineType::Blank, LineType::Code, LineType::Comment])]
 	#[case::cpp_raw_string("C++", &["auto s = R\"(", "/* not a comment", ")\";", "// c"], &[LineType::Code, LineType::Code, LineType::Code, LineType::Comment])]
 	#[case::cpp_raw_string_with_delimiter("C++", &["auto s = R\"xy(a \")\" b", "/* not a comment", ")xy\"; /* c */"], &[LineType::Code, LineType::Code, LineType::Code])]
 	#[case::cpp_raw_string_with_prefix("C++", &["auto s = u8R\"--(", "// not a comment", ")--\";", "// c"], &[LineType::Code, LineType::Code, LineType::Code, LineType::Comment])]
