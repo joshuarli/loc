@@ -56,10 +56,7 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 	let openers_suit = BlockScanner::suits(openers.bytes());
 	let mut next_opener = 0;
 	let mut pos = 0;
-	loop {
-		if pos >= bytes.len() {
-			break;
-		}
+	while pos < bytes.len() {
 		// The first line goes through the classifier, which checks it for a shebang.
 		if can_sweep && pos > 0 && classifier.is_clear() {
 			loop {
@@ -103,6 +100,7 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 			}
 		}
 		let end = line_end(bytes, pos);
+		debug_assert!(end > pos, "count_text must consume a line on every pass");
 		// Lines end at a `\n`, which is never inside a multi-byte character, so each is valid UTF-8 on its own.
 		counts.add(classifier.classify_before(&text[pos..end], pos == 0, Some(&text[end..])));
 		pos = end;
