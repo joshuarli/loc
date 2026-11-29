@@ -45,7 +45,7 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 	});
 	let can_sweep = can_sweep && language.column_one_comments.is_empty();
 	// A line starting with a marker isn't always a comment where the preprocessor reads it (`# define` in assembly).
-	let plain_comments = language.embedding.is_none() && !language.line_comments.is_empty() && !language.c_preprocessor;
+	let plain_comments = language.embedding.is_none() && !language.c_preprocessor;
 	let quick = matchers
 		.strings
 		.as_ref()
@@ -90,8 +90,6 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 		}
 		// Inside a comment or a string, lines holding none of the bytes that could end it stay inside it.
 		if can_sweep
-			&& pos > 0
-			&& !classifier.is_clear()
 			&& let Some(scanner) = &mut scanner
 			&& let Some((searched, with_text)) = classifier.what_ends_this(matchers)
 			&& BlockScanner::suits(searched.bytes())

@@ -1,0 +1,2 @@
+# Equivalent for the current language data: HTML and Astro, the only embeddings without line-start region starts, open block comments with `<`, which also starts every element, so sweeping them stops at the same lines. The guard stays for embeddings whose region starts aren't opener bytes.
+exclude_re = ['^src/analysis/line_counter\.rs:46:28: replace && with \|\| in count_text$']
