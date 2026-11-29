@@ -32,9 +32,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: laputa-systems/buildlib/setup@4ed2e0a1e0a5d23911ffccdd97349d30a7885f01 # v0.3.2
         with:
-          python-version: '3.14'
+          tools: cpython
+          lock: .github/tools.lock.json
       - run: rustup show active-toolchain
       - name: Install the test target
         run: |
