@@ -56,7 +56,10 @@ fn count_text(text: &str, language: &Language, counts: &mut LineCounts, classifi
 	let openers_suit = BlockScanner::suits(openers.bytes());
 	let mut next_opener = 0;
 	let mut pos = 0;
-	while pos < bytes.len() {
+	loop {
+		if pos >= bytes.len() {
+			break;
+		}
 		// The first line goes through the classifier, which checks it for a shebang.
 		if can_sweep && pos > 0 && classifier.is_clear() {
 			loop {
