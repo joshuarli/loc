@@ -35,17 +35,18 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 | Platform | Asset |
 | --- | --- |
-| Linux x86_64, static (musl) | `loc-x86_64-unknown-linux-musl-static.zip` |
-| Linux ARM64, static (musl) | `loc-aarch64-unknown-linux-musl-static.zip` |
-| macOS Apple Silicon | `loc-aarch64-apple-darwin.zip` |
+| Linux x86_64, static (musl) | `loc-x86_64-unknown-linux-musl-static.tar.xz` |
+| Linux ARM64, static (musl) | `loc-aarch64-unknown-linux-musl-static.tar.xz` |
+| macOS Apple Silicon | `loc-aarch64-apple-darwin.tar.xz` |
 
 The static Linux binaries run on any Linux, including Alpine. Windows is not supported.
 
-On Linux and macOS, make the binary executable and move it to a directory on your `PATH`:
+On Linux and macOS, extract the archive, make the binary executable, and move it to a directory on your `PATH`. This example uses the Apple Silicon asset:
 
 ```bash
-chmod +x loc-*
-sudo mv loc-* /usr/local/bin/loc
+tar -xJf loc-aarch64-apple-darwin.tar.xz
+chmod +x loc-aarch64-apple-darwin
+sudo mv loc-aarch64-apple-darwin /usr/local/bin/loc
 ```
 
 ### Install with Cargo

@@ -2,7 +2,7 @@
 
 `loc` counts code, comment, blank, and shebang lines in a tree, by language, and reports them as text or JSON. User-facing usage is the [README](README.md); this file covers working on the crate itself.
 
-The roadmap, [docs/roadmap.md](docs/roadmap.md), holds all current and future work; its Status is the resume point.
+The roadmap, [docs/roadmap.md](docs/roadmap.md), holds current and future work.
 
 ## Commands
 
@@ -43,7 +43,7 @@ the nested fixture and external target survive. A root symlink to the external t
 - Public Rust modules and `run`: in-process unit tests exercise parts of the API; external consumer contract test: none. Known consumers: this crate's binary and `benches/bench.rs`; other consumers are unknown.
 - Network endpoints: none. Counting semantics: `tests/fixture_counts.rs` and the CI LineJudge check.
 - Scanner tests return early when required CPU features are absent; verify x86 scanner behavior on a host with AVX2, POPCNT, LZCNT and BMI1. Run in-place mutation tests separately from ordinary builds, since concurrent builds can compile mutated source.
-- Performance workload: `count_generated_corpus` in `benches/bench.rs` walks and counts 800 generated Rust files; `make bench TIER=full` compares `benches/baseline.json`; `make bench TIER=change WORKLOAD=count_generated_corpus` runs one short workload.
+- Performance workload ([tiers](docs/benchmarks.md)): `count_generated_corpus` in `benches/bench.rs` walks and counts 800 generated Rust files; `make bench TIER=full` compares `benches/baseline.json`; `make bench TIER=change WORKLOAD=count_generated_corpus` runs one short workload.
 
 ## Invariants
 
