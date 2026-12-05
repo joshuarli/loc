@@ -1,9 +1,6 @@
 #![warn(clippy::all, clippy::cargo, clippy::nursery, clippy::pedantic, clippy::perf)]
 #![deny(warnings)]
 
-#[cfg(target_os = "windows")]
-compile_error!("loc does not support Windows; use the Linux (musl static) or macOS builds");
-
 pub mod analysis;
 pub mod cli;
 pub mod config;
