@@ -47,7 +47,7 @@ the nested fixture and external target survive. A root symlink to the external t
 
 ## Invariants
 
-- Windows is not supported; the crate fails to compile on it.
+- Supported platforms are Linux (x86_64, aarch64, musl static) and macOS arm64; code for other platforms is not carried.
 - JSON fields and configuration keys only change in a major release; `schema_version` bumps whenever a field is renamed, removed, or changes meaning.
 - Exit codes: `0` success, `1` an error (including unreadable files with `--fail-on-error`), `2` invalid arguments.
 - `--version` prints `loc <version> (git <sha>)` with the commit embedded at build time, from git, from `.cargo_vcs_info.json` in a crate archive, or from `LOC_BUILD_SHA`; otherwise the build fails rather than embed a wrong commit.

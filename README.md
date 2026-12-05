@@ -39,7 +39,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 | Linux ARM64, static (musl) | `loc-aarch64-unknown-linux-musl-static.tar.xz` |
 | macOS Apple Silicon | `loc-aarch64-apple-darwin.tar.xz` |
 
-The static Linux binaries run on any Linux, including Alpine. Windows is not supported.
+The static Linux binaries run on any Linux, including Alpine. Only the platforms in the table above are supported.
 
 On Linux and macOS, extract the archive, make the binary executable, and move it to a directory on your `PATH`. This example uses the Apple Silicon asset:
 
