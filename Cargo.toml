@@ -47,7 +47,7 @@ serde = { version = "1.0.229", default-features = false, features = ["std", "der
 
 [dev-dependencies]
 rstest = "0.28.0"
-rustybench = "0.5"
+rustybench = "0.6"
 
 [profile.dev]
 incremental = false
