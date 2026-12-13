@@ -90,6 +90,9 @@ install: release
 
 PYTHON ?= python3
 
-.PHONY: mutants-diff
-mutants-diff:
+.PHONY: mutants-selftest mutants-diff
+mutants-selftest:
+	$(PYTHON) -B -m unittest discover -s tools -p test_mutants_gate.py
+
+mutants-diff: mutants-selftest
 	$(PYTHON) -B tools/mutants_gate.py "$(or $(BASE),origin/master)"
