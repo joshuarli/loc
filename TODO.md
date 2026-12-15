@@ -29,11 +29,11 @@ Next: 5
 - **Fix with:** bench-pyramid
 - **Effort:** M
 
-### LOCC-4 · P3 · Shebang mutation trial fails every pull request that changes no Rust
+### LOCC-4 · P3 · Avoid the cargo-binstall fallback for aarch64 mutation runs
 
 - **Area:** ci · mutation
 - **Where:** .github/workflows/mutation-trial.yml; Makefile mutants-diff
-- **Problem:** The `Shebang mutation` workflow runs on every pull request and `make mutants-diff` exits 1 when the diff yields no mutants (`counts: caught=0, missed=0, unviable=0`, wall time 0.0s), so a workflow- or docs-only pull request is red on all three runners (seen on joshuarli/loc#32, which only changed .github/workflows/lint.yml and added .github/tools.lock.json). The cargo-mutants install also falls back to cargo-binstall on aarch64 because taiki-e/install-action lacks 27.1.0 for aarch64_linux.
-- **Recommendation:** Treat an empty mutant set as a pass (or restrict the workflow with `paths:` to the Rust sources it mutates), and install cargo-mutants from a pinned owned or cargo source rather than through install-action's fallback.
+- **Problem:** The `Shebang mutation` workflow still runs on every pull request. Docs-only changes are now classified as irrelevant, and PR #61 classified `.github/workflows/actions.lock` as irrelevant, so these changes select no mutants and pass. The workflow still installs cargo-mutants 27.1.0 through `taiki-e/install-action`; its aarch64 Linux fallback to cargo-binstall remains the outstanding concern.
+- **Recommendation:** Install cargo-mutants from a pinned owned or cargo source rather than through install-action's aarch64 fallback.
 - **Fix with:** none
 - **Effort:** S
