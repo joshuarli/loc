@@ -1,13 +1,16 @@
 //! Output for `loc diff`: each language's counts in two versions, side by side, as text or JSON.
 
-use std::{cmp::Reverse, fmt::Write as _, io::Write, path::Path};
+use std::{cmp::Reverse, io::Write, path::Path};
 
 use anyhow::Result;
 use serde::Serialize;
 
-use super::{FormatterContext, OutputFormat, ViewOptions, formatting::pluralize};
+use super::{
+	FormatterContext, OutputFormat, ViewOptions,
+	table::{self, Row as TableRow, Table, Tone},
+};
 use crate::{
-	analysis::{AnalysisResults, LineCounts, LineType},
+	analysis::{AnalysisResults, LineCounts},
 	langs::LANGUAGES,
 };
 
@@ -136,24 +139,6 @@ fn size_cell(ctx: &FormatterContext, from: u64, to: u64) -> String {
 	format!("{} → {} ({sign}{})", ctx.size(from), ctx.size(to), ctx.size(from.abs_diff(to)))
 }
 
-const LINE_TYPES: [LineType; 4] = [LineType::Code, LineType::Comment, LineType::Blank, LineType::Shebang];
-
-/// The line types that changed, like "+900 code, +80 comments".
-fn line_type_changes(ctx: &FormatterContext, from: &LineCounts, to: &LineCounts) -> Vec<String> {
-	LINE_TYPES
-		.iter()
-		.filter(|&&kind| from.get(kind) != to.get(kind))
-		.map(|&kind| {
-			let (from, to) = (from.get(kind), to.get(kind));
-			format!(
-				"{} {}",
-				change(ctx, from, to),
-				pluralize(from.abs_diff(to), kind.singular_label(), kind.plural_label())
-			)
-		})
-		.collect()
-}
-
 /// Write a comparison of two versions' counts.
 ///
 /// # Errors
@@ -176,48 +161,67 @@ pub fn write_diff(
 }
 
 fn write_human(diff: &Diff, ctx: &FormatterContext, writer: &mut dyn Write) -> Result<()> {
-	let (from, to) = diff.totals;
-	writeln!(writer, "Loc diff for {} from `{}` to {}:", diff.path, diff.from_name, diff.to_description())?;
-	let mut lines = format!(
-		"Files: {}. Lines: {}",
-		cell(ctx, from.file_count, to.file_count),
-		cell(ctx, from.lines.total, to.lines.total)
+	let title = format!(
+		"{} — `{}` → {}",
+		diff.path,
+		diff.from_name,
+		diff.to_description()
 	);
-	let types = line_type_changes(ctx, &from.lines, &to.lines);
-	if !types.is_empty() {
-		write!(lines, ": {}", types.join(", "))?;
-	}
-	writeln!(writer, "{lines}. Size: {}.", size_cell(ctx, from.bytes, to.bytes))?;
+	writeln!(writer, "{}", table::styled(&title, Tone::Bold, ctx.options.color))?;
+	writeln!(writer)?;
 	if diff.rows.is_empty() {
 		writeln!(writer, "No recognized programming languages found.")?;
 		return Ok(());
 	}
-	writeln!(writer, "Languages:")?;
-	let indent = ctx.indent(1);
-	for row in &diff.rows {
-		let (from, to) = (row.from.unwrap_or_default(), row.to.unwrap_or_default());
-		let mut line = format!(
-			"{indent}{}{}: {} {}, {} {}",
-			row.name,
-			row.status(),
-			cell(ctx, from.lines.total, to.lines.total),
-			pluralize(to.lines.total.max(from.lines.total), "line", "lines"),
+	let headers: Vec<String> = ["Language", "Files", "Lines", "Code", "Comment", "Blank", "Shebang", "Size"]
+		.into_iter()
+		.map(str::to_owned)
+		.collect();
+	let rows = diff
+		.rows
+		.iter()
+		.map(|row| {
+			let (from, to) = (row.from.unwrap_or_default(), row.to.unwrap_or_default());
+			TableRow::new(
+				format!("{}{}", row.name, row.status()),
+				vec![
+					cell(ctx, from.file_count, to.file_count),
+					cell(ctx, from.lines.total, to.lines.total),
+					cell(ctx, from.lines.code, to.lines.code),
+					cell(ctx, from.lines.comment, to.lines.comment),
+					cell(ctx, from.lines.blank, to.lines.blank),
+					cell(ctx, from.lines.shebang, to.lines.shebang),
+					size_cell(ctx, from.bytes, to.bytes),
+				],
+				Tone::Normal,
+			)
+		})
+		.collect();
+	let (from, to) = diff.totals;
+	let total = TableRow::new(
+		"Total",
+		vec![
 			cell(ctx, from.file_count, to.file_count),
-			pluralize(to.file_count.max(from.file_count), "file", "files"),
-		);
-		let types = line_type_changes(ctx, &from.lines, &to.lines);
-		if !types.is_empty() {
-			write!(line, "; {}", types.join(", "))?;
-		}
-		writeln!(writer, "{line}.")?;
-	}
+			cell(ctx, from.lines.total, to.lines.total),
+			cell(ctx, from.lines.code, to.lines.code),
+			cell(ctx, from.lines.comment, to.lines.comment),
+			cell(ctx, from.lines.blank, to.lines.blank),
+			cell(ctx, from.lines.shebang, to.lines.shebang),
+			size_cell(ctx, from.bytes, to.bytes),
+		],
+		Tone::Bold,
+	);
+	let table = Table::new(headers, rows, Some(total));
+	let indent = ctx.indent(1);
+	table::write_table(writer, &indent, &table, ctx.options.color)?;
 	if diff.hidden > 0 {
-		writeln!(
-			writer,
+		writeln!(writer)?;
+		let note = format!(
 			"({} more {} not shown)",
 			diff.hidden,
-			pluralize(diff.hidden as u64, "language", "languages")
-		)?;
+			crate::display::formatting::pluralize(diff.hidden as u64, "language", "languages")
+		);
+		writeln!(writer, "{}", table::styled(&note, Tone::Dim, ctx.options.color))?;
 	}
 	Ok(())
 }

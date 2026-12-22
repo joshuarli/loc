@@ -22,6 +22,7 @@ mod human;
 mod json;
 mod options;
 mod report;
+mod table;
 
 use std::{io::Write, path::PathBuf};
 
@@ -46,6 +47,12 @@ pub enum OutputFormat {
 
 impl OutputFormat {
 	pub const VALUES: &'static [&'static str] = &["human", "json", "json-compact"];
+
+	/// Choose the requested format, or the default for whether standard output is a terminal.
+	#[must_use]
+	pub fn resolve(requested: Option<Self>, is_terminal: bool) -> Self {
+		requested.unwrap_or(if is_terminal { Self::Human } else { Self::Json })
+	}
 
 	#[must_use]
 	pub fn from_cli(value: &str) -> Option<Self> {
@@ -107,6 +114,16 @@ pub fn write_output(
 #[cfg(test)]
 mod tests {
 	#[test]
+	fn output_format_resolves_default_by_terminal() {
+		use super::OutputFormat;
+		assert_eq!(OutputFormat::resolve(None, true), OutputFormat::Human);
+		assert_eq!(OutputFormat::resolve(None, false), OutputFormat::Json);
+		assert_eq!(OutputFormat::resolve(Some(OutputFormat::Json), true), OutputFormat::Json);
+		assert_eq!(OutputFormat::resolve(Some(OutputFormat::Human), false), OutputFormat::Human);
+		assert_eq!(OutputFormat::resolve(Some(OutputFormat::JsonCompact), true), OutputFormat::JsonCompact);
+	}
+
+	#[test]
 	fn human_by_dir_replaces_the_language_breakdown() {
 		use std::path::PathBuf;
 
@@ -123,8 +140,10 @@ mod tests {
 		let mut buf = Vec::new();
 		HumanFormatter.write_output(&results, &[PathBuf::from(".")], options, &mut buf).unwrap();
 		let output = String::from_utf8(buf).unwrap();
-		assert!(output.contains("Directory breakdown:"), "{output}");
+		let header = output.lines().find(|line| line.starts_with('\t') && line.ends_with("Share")).expect("header row");
+		assert!(header.contains("Directory"), "{output}");
+		assert!(!header.contains("Language"), "{output}");
 		assert!(output.contains("src") && output.contains("tests"), "{output}");
-		assert!(!output.contains("Language breakdown:"), "{output}");
+		assert!(!output.contains("\tLanguage"), "{output}");
 	}
 }

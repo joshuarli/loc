@@ -152,6 +152,7 @@ pub struct ViewOptions {
 	pub top_languages: Option<usize>,
 	pub min_lines: Option<u64>,
 	pub by_dir: bool,
+	pub color: bool,
 }
 
 impl Default for ViewOptions {
@@ -167,6 +168,7 @@ impl Default for ViewOptions {
 			top_languages: None,
 			min_lines: None,
 			by_dir: false,
+			color: false,
 		}
 	}
 }
@@ -186,6 +188,7 @@ mod tests {
 		assert_eq!(opts.language_sort_key, LanguageSortKey::Lines);
 		assert_eq!(opts.sort_direction, SortDirection::Desc);
 		assert_eq!(opts.indent_style, IndentStyle::Tab);
+		assert!(!opts.color);
 	}
 
 	#[rstest]

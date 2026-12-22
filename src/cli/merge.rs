@@ -69,7 +69,9 @@ fn merge_shared(mut config: Config, source: &SourceArgs, format: &FormatArgs, se
 	apply!(seen, ids::FAIL_ON_ERROR, config.analysis.fail_on_error = source.fail_on_error);
 	apply!(seen, ids::NUMBER_STYLE, config.display.number_style = format.number_style);
 	apply!(seen, ids::SIZE_STYLE, config.display.size_units = format.size_style);
-	apply!(seen, ids::OUTPUT, config.display.output = format.output);
+	if seen.contains(ids::OUTPUT) || seen.contains(ids::JSON) {
+		config.display.output = format.output;
+	}
 	apply!(seen, ids::INDENT, config.display.indent = format.indent);
 	apply!(seen, ids::TOP_LANGUAGES, config.display.top_languages = format.top_languages);
 	if seen.contains(ids::EXCLUDE) {

@@ -71,6 +71,7 @@ const DEFAULT_CONFIG_TEMPLATE: &str = "\
 # sort_direction = \"desc\"
 
 # Output format: human, json, json-compact
+# Defaults to human in a terminal and json otherwise
 # output = \"human\"
 
 # Indentation style: \"tab\" or a number 1-8 for spaces

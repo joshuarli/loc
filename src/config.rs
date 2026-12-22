@@ -102,7 +102,8 @@ pub struct DisplayConfig {
 	pub precision: u8,
 	pub sort_by: LanguageSortKey,
 	pub sort_direction: SortDirection,
-	pub output: OutputFormat,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub output: Option<OutputFormat>,
 	pub indent: IndentStyle,
 	pub top_languages: Option<usize>,
 	pub min_lines: Option<u64>,
@@ -117,7 +118,7 @@ impl Default for DisplayConfig {
 			precision: 1,
 			sort_by: LanguageSortKey::Lines,
 			sort_direction: SortDirection::Desc,
-			output: OutputFormat::Human,
+			output: None,
 			indent: IndentStyle::Tab,
 			top_languages: None,
 			min_lines: None,
@@ -198,6 +199,7 @@ impl From<&Config> for ViewOptions {
 			top_languages: config.display.top_languages,
 			min_lines: config.display.min_lines,
 			by_dir: config.display.by_dir,
+			color: false,
 		}
 	}
 }

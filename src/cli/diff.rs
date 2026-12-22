@@ -1,6 +1,6 @@
 use std::{
 	collections::HashSet,
-	io::{self, Write as _},
+	io::{self, IsTerminal as _, Write as _},
 	path::PathBuf,
 };
 
@@ -46,12 +46,17 @@ pub static DIFF_SPEC: CommandSpec = CommandSpec {
 		analyze::SIZE_STYLE,
 		analyze::INDENT,
 		analyze::OUTPUT,
+		analyze::JSON,
 		analyze::TOP_LANGUAGES,
 		TO,
 	],
 	positionals: &[FROM_POSITIONAL, PATH_POSITIONAL],
 	subcommands: &[],
-	conflicts: &[(ids::NO_CONFIG, ids::CONFIG), (ids::INCLUDE_LANG, ids::EXCLUDE_LANG)],
+	conflicts: &[
+		(ids::NO_CONFIG, ids::CONFIG),
+		(ids::INCLUDE_LANG, ids::EXCLUDE_LANG),
+		(ids::OUTPUT, ids::JSON),
+	],
 	note: Some("These options are shared with the main command."),
 };
 
@@ -135,8 +140,12 @@ pub fn execute(args: &DiffArgs, seen: &HashSet<&'static str>) -> Result<()> {
 		None => count_snapshot(path, &Snapshot::WorkingTree { submodules: false }, &config.analysis, false)?,
 	};
 	let versions = Versions { from_name: &args.from, to_name: args.to.as_deref(), from: &from, to: &to };
+	let is_terminal = io::stdout().is_terminal();
+	let output = crate::display::OutputFormat::resolve(config.display.output, is_terminal);
+	let mut view_options: crate::display::ViewOptions = (&config).into();
+	view_options.color = output == crate::display::OutputFormat::Human && crate::cli::color_enabled(is_terminal, std::env::var_os("NO_COLOR").as_deref());
 	let mut stdout = io::BufWriter::new(io::stdout().lock());
-	crate::display::write_diff(config.display.output, &versions, path, (&config).into(), &mut stdout)?;
+	crate::display::write_diff(output, &versions, path, view_options, &mut stdout)?;
 	stdout.flush()?;
 	let skipped = from.skipped_entries() + to.skipped_entries();
 	if config.analysis.fail_on_error && skipped > 0 {

@@ -3,7 +3,7 @@ use std::{
 	ffi::OsString,
 	fmt,
 	io,
-	io::{Read as _, Write as _},
+	io::{IsTerminal as _, Read as _, Write as _},
 	path::PathBuf,
 	str::FromStr,
 };
@@ -47,6 +47,7 @@ pub mod ids {
 	pub const SIZE_STYLE: &str = "size_style";
 	pub const INDENT: &str = "indent";
 	pub const OUTPUT: &str = "output";
+	pub const JSON: &str = "json";
 	pub const TOP_LANGUAGES: &str = "top_languages";
 }
 
@@ -63,7 +64,8 @@ pub const FAIL_ON_ERROR: OptionSpec = OptionSpec::flag(ids::FAIL_ON_ERROR, None,
 pub const NUMBER_STYLE: OptionSpec = OptionSpec::value(ids::NUMBER_STYLE, Some('n'), "number-style", "NUMBER_STYLE", Some(NumberStyle::VALUES), Some("plain"), false, "Output number formatting style");
 pub const SIZE_STYLE: OptionSpec = OptionSpec::value(ids::SIZE_STYLE, Some('u'), "size-units", "SIZE_STYLE", Some(SizeStyle::VALUES), Some("binary"), false, "Human-readable size units");
 pub const INDENT: OptionSpec = OptionSpec::value(ids::INDENT, None, "indent", "INDENT", None, Some("tab"), false, "Indentation style: \"tab\" or a number 1-8 for spaces");
-pub const OUTPUT: OptionSpec = OptionSpec::value(ids::OUTPUT, Some('o'), "output", "OUTPUT", Some(OutputFormat::VALUES), Some("human"), false, "Output format");
+pub const OUTPUT: OptionSpec = OptionSpec::value(ids::OUTPUT, Some('o'), "output", "OUTPUT", Some(OutputFormat::VALUES), None, false, "Output format; defaults to human on a terminal and json otherwise");
+pub const JSON: OptionSpec = OptionSpec::flag(ids::JSON, None, "json", "Output JSON (same as --output json)");
 pub const TOP_LANGUAGES: OptionSpec = OptionSpec::value(ids::TOP_LANGUAGES, Some('t'), "top-languages", "N", None, None, false, "Only show the top N languages in the breakdown");
 pub const QUIET: OptionSpec = OptionSpec::flag(ids::QUIET, Some('q'), "quiet", "Show totals only, no language breakdown");
 pub const VERBOSE: OptionSpec = OptionSpec::flag(ids::VERBOSE, Some('v'), "verbose", "Show per-file details in addition to the language breakdown");
@@ -80,7 +82,7 @@ pub const BY_DIR: OptionSpec = OptionSpec::flag(ids::BY_DIR, Some('D'), "by-dir"
 pub const SOURCE_OPTIONS: &[OptionSpec] =
 	&[CONFIG, NO_CONFIG, INCLUDE_GENERATED, MAX_DEPTH, HIDDEN, EXCLUDE, INCLUDE_LANG, EXCLUDE_LANG, EXT, FAIL_ON_ERROR];
 
-pub const FORMAT_OPTIONS: &[OptionSpec] = &[NUMBER_STYLE, SIZE_STYLE, INDENT, OUTPUT, TOP_LANGUAGES];
+pub const FORMAT_OPTIONS: &[OptionSpec] = &[NUMBER_STYLE, SIZE_STYLE, INDENT, OUTPUT, JSON, TOP_LANGUAGES];
 
 pub const PATH_POSITIONAL: PositionalSpec = PositionalSpec {
 	name: "PATH",
@@ -129,7 +131,7 @@ pub struct FormatArgs {
 	pub number_style: NumberStyle,
 	pub size_style: SizeStyle,
 	pub indent: IndentStyle,
-	pub output: OutputFormat,
+	pub output: Option<OutputFormat>,
 	pub top_languages: Option<usize>,
 }
 
@@ -159,7 +161,7 @@ impl Default for FormatArgs {
 			number_style: NumberStyle::Plain,
 			size_style: SizeStyle::Binary,
 			indent: IndentStyle::Tab,
-			output: OutputFormat::Human,
+			output: None,
 			top_languages: None,
 		}
 	}
@@ -231,7 +233,8 @@ pub fn apply_format(option: &'static OptionSpec, args: &mut FormatArgs, raw: Opt
 			args.indent = IndentStyle::from_str(&value)
 				.map_err(|error| CliError::new(format!("invalid value '{value}' for '{}': {error}", option.spelling())))?;
 		}
-		ids::OUTPUT => args.output = enum_value(option, take_value(option, raw)?.as_os_str(), OutputFormat::from_cli)?,
+		ids::OUTPUT => args.output = Some(enum_value(option, take_value(option, raw)?.as_os_str(), OutputFormat::from_cli)?),
+		ids::JSON => args.output = Some(OutputFormat::Json),
 		ids::TOP_LANGUAGES => {
 			let value = command::utf8_value(option, take_value(option, raw)?.as_os_str())?;
 			args.top_languages = Some(
@@ -321,9 +324,12 @@ pub fn execute(args: &AnalyzeArgs, seen: &HashSet<&'static str>) -> Result<()> {
 		}
 		(roots, results)
 	};
-	let view_options: crate::display::ViewOptions = (&config).into();
+	let is_terminal = io::stdout().is_terminal();
+	let output = crate::display::OutputFormat::resolve(config.display.output, is_terminal);
+	let mut view_options: crate::display::ViewOptions = (&config).into();
+	view_options.color = output == crate::display::OutputFormat::Human && crate::cli::color_enabled(is_terminal, std::env::var_os("NO_COLOR").as_deref());
 	let mut stdout = io::BufWriter::new(io::stdout().lock());
-	crate::display::write_output(config.display.output, &results, &roots, view_options, &mut stdout)?;
+	crate::display::write_output(output, &results, &roots, view_options, &mut stdout)?;
 	stdout.flush()?;
 	if config.analysis.fail_on_error && results.skipped_entries() > 0 {
 		let skipped = results.skipped_entries();

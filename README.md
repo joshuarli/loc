@@ -85,7 +85,7 @@ The list can have one path per line or NUL-separated paths. Directories in the l
 Show per-file counts for `src/` as JSON:
 
 ```bash
-loc -v src -o json
+loc -v src --json
 ```
 
 Compare with an earlier release:
@@ -112,8 +112,25 @@ loc langs                                         # list supported languages
 
 ## Output formats
 
-- `human` (default) for terminals.
-- `json` or `json-compact` for scripts.
+- In a terminal, `human` is the default: an aligned table with totals, language counts, and a composition summary.
+- When standard output is not a terminal, `json` is the default, so pipes and scripts get structured output without a flag.
+- `--json` forces JSON in a terminal too. `-o, --output` chooses `human`, `json`, or `json-compact` explicitly.
+
+With `--indent 2` (the default indent is a tab):
+
+```text
+src, tests — 130 files, 14868 lines, 523 KiB
+
+  Language     Files  Lines   Code  Comment  Blank  Shebang      Size   Share
+  ───────────────────────────────────────────────────────────────────────────
+  Rust            54  14075  12065      837   1173        –   506 KiB   94.7%
+  Objective-C      4     51     36        6      9        –  1.12 KiB    0.3%
+  C                3     40     23        9      8        –     719 B    0.3%
+  ───────────────────────────────────────────────────────────────────────────
+  Total          130  14868  12539     1020   1301        8   523 KiB  100.0%
+
+  Code 84.3% · Comment 6.9% · Blank 8.8% · Shebang 0.1%  (46 languages not shown)
+```
 
 ### JSON
 
@@ -162,7 +179,7 @@ Usage: `loc [OPTIONS] [PATH]...`
 If you don't give a path, loc counts the current directory. If the path is `-`, it reads the paths to count from standard input.
 
 - `-q, --quiet`: show only the totals.
-- `-v, --verbose`: also show the counts for each file.
+- `-v, --verbose`: also show the counts for each file, nested under its language or directory.
 - `--no-gitignore`: ignore `.gitignore` files.
 - `--no-gitattributes`: ignore the linguist attributes in `.gitattributes` files. See [Linguist attributes](#linguist-attributes).
 - `--include-generated`: count generated files. See [Generated files](#generated-files).
@@ -182,8 +199,9 @@ If you don't give a path, loc counts the current directory. If the path is `-`, 
 - `-d, --sort-direction <asc|desc>`: the sort direction. Default: `desc`.
 - `-t, --top-languages <N>`: show only the N largest languages. N must be at least 1; to show only the totals, use `--quiet`.
 - `-D, --by-dir`: show counts by directory instead of by language.
-- `-o, --output <human|json|json-compact>`: the output format. Default: `human`.
-- `--indent <tab|1-8>`: the indentation of human-readable output, as a tab or a number of spaces. Default: `tab`.
+- `-o, --output <human|json|json-compact>`: the output format. Defaults to `human` in a terminal and `json` otherwise.
+- `--json`: output JSON (same as `--output json`).
+- `--indent <tab|1-8>`: the indentation of human-readable tables and pretty JSON, as a tab or a number of spaces. Default: `tab`.
 - `--fail-on-error`: exit with an error if any file couldn't be read.
 - `-c, --config <PATH>`: use this configuration file.
 - `--no-config`: don't read any configuration file.

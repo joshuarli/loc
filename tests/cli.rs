@@ -449,10 +449,11 @@ fn an_unknown_language_is_warned_about() {
 fn one_line_is_not_written_as_lines() {
 	let root = scratch_dir("one_line_is_not_written_as_lines");
 	fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
-	let output = loc().arg(&root).arg("-v").output().unwrap();
+	let output = loc().arg(&root).args(["-v", "-o", "human"]).output().unwrap();
 	let report = String::from_utf8(output.stdout).unwrap();
-	assert!(report.contains("main.rs: 1 line,"), "{report}");
-	assert!(report.contains("Code: 1 line ("), "{report}");
+	assert!(report.contains(" — 1 file, 1 line, 13 B\n"), "{report}");
+	assert!(report.contains("main.rs"), "{report}");
+	assert!(!report.contains("1 lines"), "{report}");
 }
 
 #[test]
@@ -461,7 +462,7 @@ fn hidden_languages_are_mentioned_in_every_report() {
 	fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
 	fs::write(root.join("main.py"), "x = 1\n").unwrap();
 	let report = |args: &[&str]| {
-		let output = loc().arg(&root).args(args).output().unwrap();
+		let output = loc().arg(&root).args(["-o", "human"]).args(args).output().unwrap();
 		String::from_utf8(output.stdout).unwrap()
 	};
 	let all_hidden = report(&["--min-lines", "9"]);
@@ -485,7 +486,7 @@ fn paths_from_standard_input_are_titled_in_words() {
 		child.stdin.take().unwrap().write_all(b"main.rs\n").unwrap();
 		String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
 	};
-	assert!(report("human").starts_with("Loc for standard input:"));
+	assert!(report("human").starts_with("standard input — 1 file, 1 line, 13 B\n"), "{}", report("human"));
 	assert!(report("json-compact").contains(r#""paths":["-"]"#));
 }
 
@@ -614,7 +615,7 @@ fn top_level_help_is_complete_and_has_owned_footer() {
 	assert_eq!(short.stdout, long.stdout);
 	let stdout = String::from_utf8(long.stdout).unwrap();
 	assert!(stdout.contains("Usage:\n  loc [OPTIONS] [PATH]...\n  loc <COMMAND>"), "{stdout}");
-	for marker in ["-h, --help", "-V, --version", "loc langs\n", "loc diff\n", "loc init\n", "<FROM>", "--to <REV>", "--force", "[default: .loc.toml]", "loc src", "loc langs", "loc diff HEAD", "loc init"] {
+	for marker in ["-h, --help", "-V, --version", "--json", "loc langs\n", "loc diff\n", "loc init\n", "<FROM>", "--to <REV>", "--force", "[default: .loc.toml]", "loc src", "loc langs", "loc diff HEAD", "loc init"] {
 		assert!(stdout.contains(marker), "missing {marker}: {stdout}");
 	}
 	assert_eq!(stdout.matches("-h, --help").count(), 1);
@@ -685,10 +686,10 @@ fn complete_multilanguage_reports() {
 	let run = |extra: &[&str]| {
 		loc().current_dir(&root).args(["--no-config", "--no-gitignore", "--no-gitattributes", "-v"]).args(extra).output().unwrap()
 	};
-	let human = run(&[]);
+	let human = run(&["-o", "human"]);
 	assert_eq!(human.status.code(), Some(0));
 	assert!(human.stderr.is_empty());
-	assert_eq!(String::from_utf8(human.stdout).unwrap(), "Loc for .: 2 files, 6 total lines, 61 B total size.\nLine breakdown: 2 code lines, 2 comment lines, 1 blank line, and 1 shebang line.\nPercentages: 33.3% code, 33.3% comments, 16.7% blanks, and 16.7% shebangs.\nLanguage breakdown:\nRust:\n\tFiles: 1 file (50.0% of total).\n\tLines: 3 lines (50.0% of total).\n\tAverage lines per file: 3.0.\n\tSize: 22 B (36.1% of total).\n\tLine breakdown:\n\t\tCode: 1 line (33.3%).\n\t\tComments: 1 line (33.3%).\n\t\tBlanks: 1 line (33.3%).\n\tFile breakdown:\n\t\tmain.rs: 3 lines, 22 B (50.0% of total lines).\nPython:\n\tFiles: 1 file (50.0% of total).\n\tLines: 3 lines (50.0% of total).\n\tAverage lines per file: 3.0.\n\tSize: 39 B (63.9% of total).\n\tLine breakdown:\n\t\tCode: 1 line (33.3%).\n\t\tComments: 1 line (33.3%).\n\t\tShebangs: 1 line (33.3%).\n\tFile breakdown:\n\t\ttool.py: 3 lines, 39 B (50.0% of total lines).\n");
+	assert_eq!(String::from_utf8(human.stdout).unwrap(), ". — 2 files, 6 lines, 61 B\n\n\tLanguage  Files  Lines  Code  Comment  Blank  Shebang  Size   Share\n\t───────────────────────────────────────────────────────────────────\n\tRust          1      3     1        1      1        –  22 B   50.0%\n\t\tmain.rs      1      3     1        1      1        –  22 B   50.0%\n\tPython        1      3     1        1      –        1  39 B   50.0%\n\t\ttool.py      1      3     1        1      –        1  39 B   50.0%\n\t───────────────────────────────────────────────────────────────────\n\tTotal         2      6     2        2      1        1  61 B  100.0%\n\n\tCode 33.3% · Comment 33.3% · Blank 16.7% · Shebang 16.7%\n");
 	let expected = serde_json::json!({
 		"schema_version": 2, "paths": ["."],
 		"totals": {"file_count": 2, "lines": {"total": 6, "code": 2, "comment": 2, "blank": 1, "shebang": 1}, "bytes": 61},
@@ -699,12 +700,67 @@ fn complete_multilanguage_reports() {
 			 "files": [{"path": "tool.py", "lines": {"total": 3, "code": 1, "comment": 1, "blank": 0, "shebang": 1}, "bytes": 39}]}
 		], "hidden_languages": 0
 	});
+	let default = run(&[]);
+	assert_eq!(default.status.code(), Some(0));
+	assert!(default.stderr.is_empty());
+	assert!(String::from_utf8_lossy(&default.stdout).starts_with("{\n\t\"schema_version\": 2,"));
+	assert_eq!(serde_json::from_slice::<serde_json::Value>(&default.stdout).unwrap(), expected);
+	let explicit_json = run(&["--json"]);
+	assert_eq!(explicit_json.status.code(), Some(0));
+	assert!(explicit_json.stderr.is_empty());
+	assert!(String::from_utf8_lossy(&explicit_json.stdout).starts_with("{\n\t\"schema_version\": 2,"));
+	assert_eq!(serde_json::from_slice::<serde_json::Value>(&explicit_json.stdout).unwrap(), expected);
 	for format in ["json", "json-compact"] {
 		let output = run(&["-o", format]);
 		assert_eq!(output.status.code(), Some(0), "{format}");
 		assert!(output.stderr.is_empty(), "{format}");
 		assert_eq!(serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(), expected, "{format}");
 	}
+}
+
+#[test]
+fn configured_or_explicit_human_output_still_works_in_a_pipe() {
+	let root = scratch_dir("configured_or_explicit_human_output_still_works_in_a_pipe");
+	fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
+	let output = loc().current_dir(&root).args(["--no-config", "-o", "human"]).output().unwrap();
+	assert!(output.status.success());
+	let human = String::from_utf8(output.stdout).unwrap();
+	assert!(human.contains("Language") && human.contains("Rust") && human.contains("Total"), "{human}");
+	assert!(!human.contains("\x1b["), "piped human output should not contain ANSI escapes: {human:?}");
+	fs::write(root.join(".loc.toml"), "[display]\noutput = \"human\"\n").unwrap();
+	let configured = loc().current_dir(&root).output().unwrap();
+	assert!(configured.status.success());
+	let configured = String::from_utf8(configured.stdout).unwrap();
+	assert!(configured.contains("Language") && configured.contains("Rust"), "{configured}");
+	let json = loc().current_dir(&root).arg("--json").output().unwrap();
+	assert!(json.status.success());
+	let report: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+	assert_eq!(report["totals"]["file_count"], 1);
+}
+
+#[test]
+fn json_conflicts_with_an_explicit_output_format() {
+	let output = loc().args(["--json", "-o", "human"]).output().unwrap();
+	assert_eq!(output.status.code(), Some(2));
+	let stderr = String::from_utf8(output.stderr).unwrap();
+	assert!(stderr.contains("cannot be used with"), "{stderr}");
+}
+
+#[test]
+fn diff_defaults_to_json_in_a_pipe_and_has_a_human_table() {
+	let root = diff_repo("diff_defaults_to_json_in_a_pipe_and_has_a_human_table");
+	let default = loc().args(["--no-config", "diff", "one"]).arg(&root).output().unwrap();
+	assert!(default.status.success(), "{}", String::from_utf8_lossy(&default.stderr));
+	assert!(String::from_utf8_lossy(&default.stdout).starts_with("{\n\t\"schema_version\": 2,"));
+	let report: serde_json::Value = serde_json::from_slice(&default.stdout).unwrap();
+	assert_eq!(report["from"], "one");
+	let explicit_json = loc().args(["--no-config", "diff", "one"]).arg(&root).arg("--json").output().unwrap();
+	assert!(explicit_json.status.success());
+	assert_eq!(serde_json::from_slice::<serde_json::Value>(&explicit_json.stdout).unwrap(), report);
+	let human = loc().args(["--no-config", "diff", "one", "-o", "human"]).arg(&root).output().unwrap();
+	assert!(human.status.success(), "{}", String::from_utf8_lossy(&human.stderr));
+	let human = String::from_utf8(human.stdout).unwrap();
+	assert!(human.contains("Language") && human.contains("Rust") && human.contains("Total"), "{human}");
 }
 
 #[test]

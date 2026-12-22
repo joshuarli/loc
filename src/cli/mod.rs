@@ -45,6 +45,7 @@ pub static ROOT_SPEC: CommandSpec = CommandSpec {
 		analyze::SIZE_STYLE,
 		analyze::INDENT,
 		analyze::OUTPUT,
+		analyze::JSON,
 		analyze::TOP_LANGUAGES,
 		analyze::PERCENT_PRECISION,
 		analyze::LANGUAGE_SORT,
@@ -66,6 +67,7 @@ pub static ROOT_SPEC: CommandSpec = CommandSpec {
 		(analyze::ids::QUIET, analyze::ids::VERBOSE),
 		(analyze::ids::NO_CONFIG, analyze::ids::CONFIG),
 		(analyze::ids::INCLUDE_LANG, analyze::ids::EXCLUDE_LANG),
+		(analyze::ids::OUTPUT, analyze::ids::JSON),
 	],
 	note: None,
 };
@@ -86,6 +88,10 @@ where
 		}
 		Selection::EarlyExit(code) => code,
 	}
+}
+
+pub(super) fn color_enabled(is_terminal: bool, no_color: Option<&OsStr>) -> bool {
+	is_terminal && no_color.is_none_or(OsStr::is_empty)
 }
 
 pub fn exit_with<A>(flow: Result<Flow<A>, CliError>, execute: impl FnOnce(A, HashSet<&'static str>) -> anyhow::Result<()>) -> ExitCode {
@@ -209,6 +215,14 @@ mod tests {
 
 	fn all_specs() -> Vec<&'static CommandSpec> {
 		INTERNAL_SPECS.to_vec()
+	}
+
+	#[test]
+	fn color_is_enabled_only_on_a_terminal_without_no_color() {
+		assert!(super::color_enabled(true, None));
+		assert!(super::color_enabled(true, Some(OsStr::new(""))));
+		assert!(!super::color_enabled(true, Some(OsStr::new("1"))));
+		assert!(!super::color_enabled(false, None));
 	}
 
 	#[test]
