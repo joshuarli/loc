@@ -1,5 +1,5 @@
 Prefix: LOCC
-Next: 5
+Next: 6
 
 # Open work
 ### LOCC-3 · P2 · Qualify x86 scanner mutation coverage
@@ -37,3 +37,14 @@ Next: 5
 - **Recommendation:** Install cargo-mutants from a pinned owned or cargo source rather than through install-action's aarch64 fallback.
 - **Fix with:** none
 - **Effort:** S
+
+### LOCC-5 · P3 · Terminal version output omits the maintainer footer
+
+- **Area:** Owned-tool CLI
+- **Where:** `src/cli/version.rs`; `src/cli/help.rs`; https://github.com/joshuarli/usr/blob/728d4a2b/dotfiles/base/.agents/standards/design-cli.md#owned-tools
+- **Problem:** `loc --version` prints its version and revision without the maintainer footer that the owned-tool contract asks for on a terminal.
+- **Recommendation:** On a terminal, end the version output with the maintainer footer once. Keep the redirected output as it is, because scripts read it. Test both on a PTY and redirected.
+- **Acceptance:** A PTY test and a redirected test cover the version output, and the next release prints it.
+- **Fix with:** none
+- **Effort:** S
+
