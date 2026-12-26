@@ -375,7 +375,7 @@ fn check_loop(rules: &Rules, child: &Path) -> Result<(), Error> {
 
 #[cfg(test)]
 mod tests {
-	use std::{collections::BTreeSet, sync::atomic::AtomicU64};
+	use std::{collections::HashSet, sync::atomic::AtomicU64};
 
 	use super::*;
 
@@ -397,8 +397,8 @@ mod tests {
 			Self(root)
 		}
 
-		fn walked(&self, options: WalkOptions) -> BTreeSet<String> {
-			let found = Mutex::new(BTreeSet::new());
+		fn walked(&self, options: WalkOptions) -> HashSet<String> {
+			let found = Mutex::new(HashSet::new());
 			walk(&self.0, options, &|| {
 				|entry: Result<Entry, Error>| {
 					let entry = entry.unwrap();
@@ -427,7 +427,7 @@ mod tests {
 		}
 	}
 
-	fn names(names: &[&str]) -> BTreeSet<String> {
+	fn names(names: &[&str]) -> HashSet<String> {
 		names.iter().map(ToString::to_string).collect()
 	}
 
@@ -494,7 +494,7 @@ mod tests {
 			("sub/skipped.rs", ""),
 			("sub/b.rs", ""),
 		]);
-		let found = Mutex::new(BTreeSet::new());
+		let found = Mutex::new(HashSet::new());
 		walk(&tree.0.join("sub"), defaults(), &|| {
 			|entry: Result<Entry, Error>| {
 				found.lock().unwrap().insert(entry.unwrap().path().file_name().unwrap().to_string_lossy().into_owned());
@@ -571,7 +571,7 @@ mod tests {
 		std::os::unix::fs::symlink(tree.0.join("target.rs"), tree.0.join("file_link.rs")).unwrap();
 		std::os::unix::fs::symlink(tree.0.join("real"), tree.0.join("real/up")).unwrap();
 		assert_eq!(tree.walked(defaults()), names(&["real/a.rs", "target.rs"]));
-		let found = Mutex::new(BTreeSet::new());
+		let found = Mutex::new(HashSet::new());
 		let loops = AtomicUsize::new(0);
 		let options = WalkOptions { follow_links: true, ..defaults() };
 		walk(&tree.0, options, &|| {
