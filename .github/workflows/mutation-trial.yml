@@ -55,7 +55,7 @@ jobs:
           linker="CARGO_TARGET_${CARGO_BUILD_TARGET^^}_LINKER"
           echo "${linker//-/_}=rust-lld" >> "$GITHUB_ENV"
       - uses: swatinem/rust-cache@v2.9.3
-      - uses: taiki-e/install-action@v2.90.19
+      - uses: taiki-e/install-action@v2.91.10
         with:
           tool: cargo-mutants@27.1.0
       - name: Prepare scratch
