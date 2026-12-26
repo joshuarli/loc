@@ -1,9 +1,8 @@
 //! Generates the Rust source for the static `LANGUAGES` table.
 
-use std::{
-	collections::BTreeMap,
-	fmt::{Display, Write as _},
-};
+use std::fmt::{Display, Write as _};
+
+use indexmap::IndexMap;
 
 use crate::config::{LanguageConfig, RequireKeywords, StringSpec};
 
@@ -72,8 +71,8 @@ pub fn render_languages(languages: &[LanguageConfig]) -> String {
 
 /// Render the tables that take a file name to its languages, so the program has nothing to build when it starts.
 fn render_pattern_tables(output: &mut String, languages: &[LanguageConfig]) {
-	let mut filenames: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-	let mut extensions: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+	let mut filenames: IndexMap<String, Vec<usize>> = IndexMap::new();
+	let mut extensions: IndexMap<String, Vec<usize>> = IndexMap::new();
 	let mut prefixes = Vec::new();
 	for (index, lang) in languages.iter().enumerate() {
 		for pattern in &lang.file_patterns {
@@ -92,12 +91,14 @@ fn render_pattern_tables(output: &mut String, languages: &[LanguageConfig]) {
 }
 
 /// A hash table with linear probing, in the layout `NameTable` reads. All its names are in one string, and its parts are plain numbers, so the loader has nothing in it to relocate.
-fn render_table(output: &mut String, name: &str, entries: &BTreeMap<String, Vec<usize>>) {
+fn render_table(output: &mut String, name: &str, entries: &IndexMap<String, Vec<usize>>) {
+	let mut entries: Vec<_> = entries.iter().collect();
+	entries.sort_unstable_by(|a, b| a.0.cmp(b.0));
 	let mut names = String::new();
 	let mut name_ends = Vec::new();
 	let mut langs = Vec::new();
 	let mut lang_ends = Vec::new();
-	for (key, indexes) in entries {
+	for (key, indexes) in &entries {
 		names.push_str(key);
 		name_ends.push(names.len());
 		langs.extend_from_slice(indexes);
@@ -105,7 +106,7 @@ fn render_table(output: &mut String, name: &str, entries: &BTreeMap<String, Vec<
 	}
 	let mut slots = vec![0; (entries.len() * 2).next_power_of_two()];
 	let mask = slots.len() - 1;
-	for (entry, key) in entries.keys().enumerate() {
+	for (entry, (key, _)) in entries.iter().enumerate() {
 		let mut slot = name_hash(key) as usize & mask;
 		while slots[slot] != 0 {
 			slot = (slot + 1) & mask;

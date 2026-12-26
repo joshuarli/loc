@@ -44,6 +44,7 @@ def classify(path, status, config):
     if (
         path in {'.gitignore', 'Dockerfile', 'rust-toolchain', 'rust-toolchain.toml'}
         or path.startswith('.cargo/')
+        or (path.startswith('build/') and path.endswith('.rs'))
         or Path(path).name in {'Cargo.toml', 'Cargo.lock', 'build.rs'}
     ):
         return 'build configuration'
