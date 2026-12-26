@@ -66,10 +66,22 @@ jobs:
           # compile out silently on this target.
           cutoff=$(awk '/^fn scan_block\(/{if (++seen == 2) {print NR; exit}}' src/analysis/masks.rs)
           test -n "$cutoff"
+          # Fail closed if a new shared function is placed in the architecture-
+          # specific tail. This excludes exactly the ARM and other-arch paths.
+          tail_functions=$(sed -n "${cutoff},/^#\[cfg(test)\]/p" src/analysis/masks.rs |
+            sed -nE 's/^[[:space:]]*(pub(\([^)]*\))?[[:space:]]+)?((const|unsafe|async)[[:space:]]+)*fn[[:space:]]+([[:alpha:]_][[:alnum:]_]*).*/\5/p')
+          test "$tail_functions" = "$(printf 'scan_block\nscan_block\nbits')"
+
           regex="^src/analysis/masks\.rs:($(seq -s '|' 1 "$((cutoff - 1))")):"
-          cargo mutants --file src/analysis/masks.rs --re "$regex" --list --json > .work/x86-scanner/selected.json
+          cargo mutants --gitignore true --file src/analysis/masks.rs --list --json > .work/x86-scanner/all.json
+          cargo mutants --gitignore true --file src/analysis/masks.rs --re "$regex" --list --json > .work/x86-scanner/selected.json
+          jq -e 'type == "array" and length > 0 and all(.[]; .name | test("^src/analysis/masks\\.rs:[0-9]+:"))' .work/x86-scanner/all.json
+          jq -r --argjson cutoff "$cutoff" '
+            .[] | select((.name | capture("^src/analysis/masks\\.rs:(?<line>[0-9]+):").line | tonumber) < $cutoff) | .name
+          ' .work/x86-scanner/all.json | LC_ALL=C sort > .work/x86-scanner/expected.txt
           jq -e 'type == "array" and length > 0' .work/x86-scanner/selected.json
           jq -r '.[].name' .work/x86-scanner/selected.json | LC_ALL=C sort > .work/x86-scanner/selected.txt
+          cmp .work/x86-scanner/expected.txt .work/x86-scanner/selected.txt
 
           # The exact tests are also run against each mutant; the native
           # feature assertion cannot silently accept a fallback scanner.
@@ -77,7 +89,7 @@ jobs:
           grep -Fx 'native x86 scanner capability: true' .work/x86-scanner/native-witness.txt
           cargo test --locked --lib analysis::masks::tests
           status=0
-          cargo mutants --file src/analysis/masks.rs --re "$regex" --baseline run \
+          cargo mutants --gitignore true --file src/analysis/masks.rs --re "$regex" --baseline run \
             --jobs 2 --timeout 45 --build-timeout 240 --output .work/x86-scanner \
             -- --locked --lib analysis::masks::tests || status=$?
 

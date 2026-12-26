@@ -31,7 +31,7 @@ struct Masks {
 
 // Keep this decision independent of the detector so each unavailable feature
 // has an observable refusal without executing unsupported instructions.
-#[cfg(target_arch = "x86_64")]
+#[cfg(any(target_arch = "x86_64", test))]
 #[inline]
 const fn x86_features_supported(avx2: bool, popcnt: bool, lzcnt: bool, bmi1: bool) -> bool {
 	avx2 && popcnt && lzcnt && bmi1
@@ -260,7 +260,6 @@ mod tests {
 	use super::*;
 	use crate::analysis::line_classifier::is_blank;
 
-	#[cfg(target_arch = "x86_64")]
 	#[test]
 	fn x86_scanner_requires_each_feature() {
 		for mask in 0u8..16 {
@@ -283,6 +282,12 @@ mod tests {
 			&& is_x86_feature_detected!("bmi1");
 		assert_eq!(BlockScanner::new(b"\0#\n").is_some(), available);
 		println!("native x86 scanner capability: {available}");
+	}
+
+	#[cfg(target_arch = "aarch64")]
+	#[test]
+	fn arm_scanner_is_available() {
+		assert!(BlockScanner::new(b"#\n").is_some());
 	}
 
 	#[test]
