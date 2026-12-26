@@ -67,7 +67,7 @@ release:
 	cargo clean -p $(PACKAGE) --profile dist --target $(TARGET)
 	cargo build --profile dist --locked --target $(TARGET) \
 	  -Z build-std=std \
-	  -Z build-std-features=
+	  -Z build-std-features=optimize_for_size
 
 verify-release:
 	@test -f "target/$(TARGET)/dist/$(NAME)"
