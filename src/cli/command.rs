@@ -26,7 +26,6 @@ impl OptionSpec {
 		Self { id, short, long, value_name: None, possible_values: None, default_display: None, repeatable: true, help }
 	}
 
-	#[expect(clippy::too_many_arguments, reason = "the const constructor mirrors the fields it sets")]
 	pub const fn value(
 		id: &'static str,
 		short: Option<char>,
@@ -253,7 +252,6 @@ mod tests {
 		Ok(())
 	}
 
-	#[expect(clippy::unnecessary_wraps, reason = "positional callbacks share a fallible signature across commands")]
 	fn positional(args: &mut Args, value: OsString) -> Result<(), CliError> {
 		args.positional.push(value);
 		Ok(())

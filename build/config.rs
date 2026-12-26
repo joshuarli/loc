@@ -6,7 +6,6 @@ use serde::{Deserialize, Deserializer, de};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(clippy::struct_excessive_bools, reason = "independent per-language switches from languages.json5")]
 pub struct LanguageConfig {
 	#[serde(skip)]
 	pub name: String,
@@ -171,7 +170,6 @@ impl StringSpec {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(clippy::struct_excessive_bools, reason = "independent switches from languages.json5")]
 pub struct StringConfig {
 	pub open: String,
 	close: Option<String>,
@@ -204,7 +202,6 @@ impl StringConfig {
 	}
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "serde's `default` must match the field type, Option<String>")]
 fn default_escape() -> Option<String> {
 	Some("\\".to_string())
 }

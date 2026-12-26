@@ -17,10 +17,6 @@ const BUFFER_OFFSET: usize = 64;
 pub(super) const SAMPLE_SIZE: usize = 4 * 1024;
 
 /// The start of a file, or its start and middle, for binary and language detection.
-#[expect(
-	clippy::large_enum_variant,
-	reason = "boxing the sample would cost the allocation it is on the stack to avoid"
-)]
 pub(super) enum Sample<'a> {
 	/// A file no longer than a sample is its own.
 	Whole(&'a [u8]),

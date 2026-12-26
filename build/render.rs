@@ -47,18 +47,12 @@ const STRING_DELIMITER_FIELDS: &[(&str, &str)] = &[
 
 pub fn render_languages(languages: &[LanguageConfig]) -> String {
 	let mut output = String::new();
-	output.push_str(
-		"#[expect(clippy::struct_excessive_bools, reason = \"independent switches from languages.json5\")]\n",
-	);
 	render_struct(
 		&mut output,
 		"StringDelimiter",
 		"A string literal delimiter; comment markers inside strings are ignored.",
 		"Debug, Clone, Copy, PartialEq, Eq",
 		STRING_DELIMITER_FIELDS,
-	);
-	output.push_str(
-		"#[expect(clippy::struct_excessive_bools, reason = \"independent per-language switches from languages.json5\")]\n",
 	);
 	render_struct(
 		&mut output,
