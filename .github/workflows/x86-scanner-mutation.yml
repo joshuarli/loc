@@ -1,0 +1,103 @@
+name: x86 scanner mutation
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/x86-scanner-mutation.yml
+      - src/analysis/masks.rs
+      - .cargo/mutants.toml
+      - Cargo.toml
+      - rust-toolchain.toml
+      - Cargo.lock
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.event.pull_request.number }}"
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  scanner:
+    name: x86 SIMD scanner mutation (musl)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      CARGO_BUILD_TARGET: x86_64-unknown-linux-musl
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUST_TEST_THREADS: 2
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require native x86 SIMD capability
+        run: |
+          test "$(uname -m)" = x86_64
+          flags=$(grep -m1 '^flags' /proc/cpuinfo)
+          for feature in avx2 popcnt abm bmi1; do
+            grep -qw "$feature" <<< "$flags"
+          done
+          printf '%s\n' "$flags"
+          rustup show active-toolchain
+          rustup target add "$CARGO_BUILD_TARGET"
+          rustc --print cfg --target "$CARGO_BUILD_TARGET"
+      - uses: swatinem/rust-cache@v2.9.3
+      - uses: taiki-e/install-action@v2.91.10
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Select and run the x86 scanner mutants
+        env:
+          TMPDIR: ${{ github.workspace }}/.work/tmp
+        run: |
+          mkdir -p "$TMPDIR" .work/x86-scanner
+          printf '\n.work/\n' >> "$(git rev-parse --git-path info/exclude)"
+          cargo mutants --version
+
+          # The first scan_block is x86, the second is the ARM alternative.
+          # Enumerate shared production and x86 code only; ARM mutations would
+          # compile out silently on this target.
+          cutoff=$(awk '/^fn scan_block\(/{if (++seen == 2) {print NR; exit}}' src/analysis/masks.rs)
+          test -n "$cutoff"
+          regex="^src/analysis/masks\.rs:($(seq -s '|' 1 "$((cutoff - 1))")):"
+          cargo mutants --file src/analysis/masks.rs --re "$regex" --list --json > .work/x86-scanner/selected.json
+          jq -e 'type == "array" and length > 0' .work/x86-scanner/selected.json
+          jq -r '.[].name' .work/x86-scanner/selected.json | LC_ALL=C sort > .work/x86-scanner/selected.txt
+
+          # The exact tests are also run against each mutant; the native
+          # feature assertion cannot silently accept a fallback scanner.
+          cargo test --locked --lib analysis::masks::tests::x86_scanner_availability_matches_native_cpu -- --exact --nocapture | tee .work/x86-scanner/native-witness.txt
+          grep -Fx 'native x86 scanner capability: true' .work/x86-scanner/native-witness.txt
+          cargo test --locked --lib analysis::masks::tests
+          status=0
+          cargo mutants --file src/analysis/masks.rs --re "$regex" --baseline run \
+            --jobs 2 --timeout 45 --build-timeout 240 --output .work/x86-scanner \
+            -- --locked --lib analysis::masks::tests || status=$?
+
+          outcomes=.work/x86-scanner/mutants.out/outcomes.json
+          jq -r '.outcomes[] | select(.scenario != "Baseline") | .scenario.Mutant.name' "$outcomes" |
+            LC_ALL=C sort > .work/x86-scanner/observed.txt
+          cmp .work/x86-scanner/selected.txt .work/x86-scanner/observed.txt
+          jq '{total_mutants,caught,missed,unviable,timeout}' "$outcomes"
+          jq -e --argjson total "$(wc -l < .work/x86-scanner/selected.txt)" '
+            .total_mutants == $total and
+            .total_mutants == (.caught + .missed + .unviable + .timeout) and
+            ([.outcomes[] | select(.scenario == "Baseline" and .summary == "Success")] | length) == 1 and
+            .caught > 0 and .missed == 0 and .timeout == 0
+          ' "$outcomes"
+          test "$status" = 0
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: x86-scanner-mutation
+          path: .work/x86-scanner/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

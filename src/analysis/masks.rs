@@ -29,6 +29,14 @@ struct Masks {
 	text: u64,
 }
 
+// Keep this decision independent of the detector so each unavailable feature
+// has an observable refusal without executing unsupported instructions.
+#[cfg(target_arch = "x86_64")]
+#[inline]
+const fn x86_features_supported(avx2: bool, popcnt: bool, lzcnt: bool, bmi1: bool) -> bool {
+	avx2 && popcnt && lzcnt && bmi1
+}
+
 /// A scanner over one file's bytes, remembering its last block, as the sweep often comes back to it after the classifier has taken a line.
 pub(super) struct BlockScanner<'a> {
 	bytes: &'a [u8],
@@ -41,10 +49,12 @@ impl<'a> BlockScanner<'a> {
 	/// A scanner over `bytes`, or `None` where the machine doesn't suit it.
 	pub(super) fn new(bytes: &'a [u8]) -> Option<Self> {
 		#[cfg(target_arch = "x86_64")]
-		let suited = is_x86_feature_detected!("avx2")
-			&& is_x86_feature_detected!("popcnt")
-			&& is_x86_feature_detected!("lzcnt")
-			&& is_x86_feature_detected!("bmi1");
+		let suited = x86_features_supported(
+			is_x86_feature_detected!("avx2"),
+			is_x86_feature_detected!("popcnt"),
+			is_x86_feature_detected!("lzcnt"),
+			is_x86_feature_detected!("bmi1"),
+		);
 		// Every 64-bit Arm has NEON.
 		#[cfg(target_arch = "aarch64")]
 		let suited = true;
@@ -249,6 +259,81 @@ fn bits(chunks: [uint8x16_t; 4]) -> u64 {
 mod tests {
 	use super::*;
 	use crate::analysis::line_classifier::is_blank;
+
+	#[cfg(target_arch = "x86_64")]
+	#[test]
+	fn x86_scanner_requires_each_feature() {
+		for mask in 0u8..16 {
+			assert_eq!(
+				x86_features_supported(mask & 1 != 0, mask & 2 != 0, mask & 4 != 0, mask & 8 != 0),
+				mask == 15,
+				"feature mask {mask:04b}",
+			);
+		}
+	}
+
+	// This is a dispatch contract, not an early-return test: a mutation
+	// returning None cannot skip every subsequent scanner test on a capable CPU.
+	#[cfg(target_arch = "x86_64")]
+	#[test]
+	fn x86_scanner_availability_matches_native_cpu() {
+		let available = is_x86_feature_detected!("avx2")
+			&& is_x86_feature_detected!("popcnt")
+			&& is_x86_feature_detected!("lzcnt")
+			&& is_x86_feature_detected!("bmi1");
+		assert_eq!(BlockScanner::new(b"\0#\n").is_some(), available);
+		println!("native x86 scanner capability: {available}");
+	}
+
+	#[test]
+	fn scanner_search_width_boundary() {
+		for len in 0..=10 {
+			let bytes = [b'#'; 10];
+			assert_eq!(BlockScanner::suits(&bytes[..len]), len <= 8);
+		}
+	}
+
+	#[cfg(target_arch = "x86_64")]
+	#[test]
+	fn x86_masks_match_scalar_bytes_and_tails() {
+		let available = is_x86_feature_detected!("avx2")
+			&& is_x86_feature_detected!("popcnt")
+			&& is_x86_feature_detected!("lzcnt")
+			&& is_x86_feature_detected!("bmi1");
+		if !available {
+			return;
+		}
+		// Each byte value occupies every lane. Search sets include zero padding,
+		// signed-byte boundaries, overlapping newline/space and duplicate markers.
+		let searches: [&[u8]; 8] = [
+			b"", b"\0", b"\n ", b"\x80\xff", b"##", b"\x09\x0b\x0c\r",
+			b"\x1f\x7f", b"\0\n \x7f\x80\xff#\t",
+		];
+		for first in 0u8..=u8::MAX {
+			let mut bytes = [0xee; 67];
+			for (lane, byte) in bytes[3..].iter_mut().enumerate() {
+				*byte = first.wrapping_add(u8::try_from(lane).unwrap());
+			}
+			for len in [1, 15, 16, 31, 32, 33, 63, 64] {
+				let payload = &bytes[3..3 + len];
+				for &searched in &searches {
+					let mut expected = Masks::default();
+					for (offset, &byte) in payload.iter().enumerate() {
+						let bit = 1u64 << offset;
+						if byte == b'\n' { expected.newlines |= bit; }
+						if searched.contains(&byte) { expected.candidates |= bit; }
+						if !matches!(byte, b' ' | b'\t'..=b'\r') { expected.text |= bit; }
+					}
+					let actual = scan(&bytes[..3 + len], 3, searched);
+					assert_eq!(
+						(actual.newlines, actual.candidates, actual.text),
+						(expected.newlines, expected.candidates, expected.text),
+						"first {first}, length {len}, search {searched:?}",
+					);
+				}
+			}
+		}
+	}
 
 	#[test]
 	fn sweep_reloads_a_block_when_the_markers_change() {
