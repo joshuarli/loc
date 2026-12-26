@@ -375,7 +375,7 @@ mod tests {
 	}
 
 	#[test]
-	fn rust_counting_preserves_results_when_scanner_choice_changes() {
+	fn whole_program_counting_preserves_scanner_results() {
 		use crate::analysis::{encoding::FileEncoding, line_counter::count_lines};
 		let rust = crate::langs::language_named("Rust").unwrap();
 		let text = format!("fn main() {{\n{}x\n  \n/* comment\n{}text\n\nend */\nlet s = \"hi\";\n\x0e\n\x1f\n}}", " ".repeat(65), " ".repeat(63));

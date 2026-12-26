@@ -91,20 +91,35 @@ jobs:
           status=0
           cargo mutants --gitignore true --file src/analysis/masks.rs --re "$regex" --baseline run \
             --jobs 2 --timeout 45 --build-timeout 240 --output .work/x86-scanner \
-            -- --locked --lib analysis::masks::tests || status=$?
+            -- --locked --lib analysis::masks::tests -- -Zunstable-options --fail-fast --test-threads=1 || status=$?
 
           outcomes=.work/x86-scanner/mutants.out/outcomes.json
           jq -r '.outcomes[] | select(.scenario != "Baseline") | .scenario.Mutant.name' "$outcomes" |
             LC_ALL=C sort > .work/x86-scanner/observed.txt
           cmp .work/x86-scanner/selected.txt .work/x86-scanner/observed.txt
           jq '{total_mutants,caught,missed,unviable,timeout}' "$outcomes"
-          jq -e --argjson total "$(wc -l < .work/x86-scanner/selected.txt)" '
+
+          # The two unsigned movemasks occupy disjoint 32-bit halves of a u64.
+          # OR and XOR are identical for this exact expression. Run it as a
+          # real mutant, never exclude it or count the survivor as caught.
+          low=$'\t\tu64::from(_mm256_movemask_epi8(low).cast_unsigned())'
+          high=$'\t\t\t| (u64::from(_mm256_movemask_epi8(high).cast_unsigned()) << 32)'
+          join_line=$(grep -nFx "$high" src/analysis/masks.rs | cut -d: -f1)
+          [[ "$join_line" =~ ^[0-9]+$ ]]
+          test "$(sed -n "$((join_line - 1))p" src/analysis/masks.rs)" = "$low"
+          equivalent="src/analysis/masks.rs:$join_line:4: replace | with ^ in scan_block"
+          printf 'Documented equivalent (executed): %s\n' "$equivalent"
+
+          jq -e --argjson total "$(wc -l < .work/x86-scanner/selected.txt)" --arg equivalent "$equivalent" '
             .total_mutants == $total and
             .total_mutants == (.caught + .missed + .unviable + .timeout) and
             ([.outcomes[] | select(.scenario == "Baseline" and .summary == "Success")] | length) == 1 and
-            .caught > 0 and .missed == 0 and .timeout == 0
+            .caught > 0 and .missed == 1 and .timeout == 0 and
+            ([.outcomes[] | select(.summary == "MissedMutant") | .scenario.Mutant.name] == [$equivalent])
           ' "$outcomes"
-          test "$status" = 0
+          # cargo-mutants returns 2 for a missed mutant: only the documented
+          # arithmetic equivalent is allowed above. Any other failure remains red.
+          test "$status" = 2
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
