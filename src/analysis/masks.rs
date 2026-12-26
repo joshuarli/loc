@@ -96,10 +96,6 @@ impl<'a> BlockScanner<'a> {
 		self.sweep_blocks(pos, searched, with_text, counts)
 	}
 
-	#[expect(
-		clippy::inline_always,
-		reason = "it must take on the features of `sweep_avx2`, which only inlining gives it"
-	)]
 	#[inline(always)]
 	fn sweep_blocks(
 		&mut self,

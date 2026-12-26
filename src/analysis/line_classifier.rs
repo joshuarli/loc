@@ -365,10 +365,6 @@ fn classify_markers(
 		return classify_with_strings(trimmed, indented, lang, matchers, strings, comment_state);
 	}
 	let mut line_remainder = trimmed;
-	#[expect(
-		clippy::option_if_let_else,
-		reason = "the two branches have different types of side effects (mutating line_remainder) that map_or_else cannot express cleanly"
-	)]
 	let mut has_code = if let Some(block_comments) = matchers.block_comments.as_ref() {
 		let (remainder, found_code) = handle_block_comments(trimmed, lang, matchers, block_comments, comment_state);
 		line_remainder = remainder;

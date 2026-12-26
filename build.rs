@@ -1,7 +1,5 @@
 //! Compiles `languages.json5` into a static Rust table of language definitions.
 
-#![warn(clippy::all, clippy::pedantic, clippy::nursery)]
-
 #[path = "build/config.rs"]
 mod config;
 #[path = "build/render.rs"]

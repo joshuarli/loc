@@ -92,7 +92,6 @@ pub const PATH_POSITIONAL: PositionalSpec = PositionalSpec {
 };
 
 /// Arguments for `loc` itself: the paths to analyze and the analysis settings.
-#[expect(clippy::struct_excessive_bools, reason = "CLI flags are inherently boolean")]
 pub struct AnalyzeArgs {
 	pub source: SourceArgs,
 	pub format: FormatArgs,
@@ -111,7 +110,6 @@ pub struct AnalyzeArgs {
 
 /// Which files are counted: shared by the main command and `loc diff`.
 #[derive(Default)]
-#[expect(clippy::struct_excessive_bools, reason = "CLI flags are inherently boolean")]
 pub struct SourceArgs {
 	pub config: Option<PathBuf>,
 	pub no_config: bool,
@@ -287,7 +285,6 @@ fn apply_option(option: &'static OptionSpec, args: &mut AnalyzeArgs, raw: Option
 	Ok(())
 }
 
-#[expect(clippy::unnecessary_wraps, reason = "positional callbacks share a fallible signature across commands")]
 fn apply_positional(args: &mut AnalyzeArgs, value: OsString) -> Result<(), CliError> {
 	args.source.paths.push(PathBuf::from(value));
 	Ok(())

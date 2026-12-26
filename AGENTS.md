@@ -12,7 +12,7 @@ Use the toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml).
 make build            # cargo build
 make clean            # remove this checkout's ./target build directory
 make test             # the test suite
-make check            # clippy with -D warnings, plus tests
+make check            # cargo check with warnings denied, plus tests
 make lint             # check, plus ruff on scripts
 make bench            # benchmark driver self-tests; see docs/benchmarks.md for tiers
 make release TARGET=x86_64-unknown-linux-musl     # the static dist binary (Dockerfile)
@@ -23,7 +23,7 @@ Linux release binaries are built with `-Z build-std` in a pinned Alpine containe
 
 Prereleases are cut by dispatching the `release` workflow on the default branch; each dispatch publishes an archive per platform with a `SHA256SUMS` file.
 
-The [Makefile](Makefile) is the entry point; per-task commands are `cargo build --release`, `cargo test --all-targets`, `cargo clippy --all-targets`, and `cargo bench --bench bench` for the rustybench harness.
+The [Makefile](Makefile) is the entry point; per-task commands are `cargo build --release`, `cargo test --all-targets`, `cargo check --all-targets`, and `cargo bench --bench bench` for the rustybench harness.
 
 Keep scratch under the ignored `.work/`: `TMPDIR="$PWD/.work/tmp" make test`.
 `make clean` removes the checkout's ordinary `./target` directory and refuses files or
@@ -34,7 +34,7 @@ the nested fixture and external target survive. A root symlink to the external t
 ## Verification
 
 - Edit: `cargo test --test cli top_level_help_is_complete_and_has_owned_footer -- --exact` is a focused CLI help check. Use `make test` for Change.
-- At base `9ea3b7a`, `make test` took 10.16s with a fresh target and 1.56s warm; `make lint` took under 4s (Clippy dominates). Set `TMPDIR="$PWD/.work/tmp"`.
+- At base `9ea3b7a`, `make test` took 10.16s with a fresh target and 1.56s warm; `make lint` took under 4s. Set `TMPDIR="$PWD/.work/tmp"`.
 - CLI analysis, paths, filters, stdin and diff: `tests/cli.rs` and `tests/fixture_counts.rs`; flag parsing and help: `src/cli/command.rs` and `src/cli/mod.rs` tests. Individual flag combinations are not all covered.
 - CLI help and version: `top_level_help_is_complete_and_has_owned_footer`, `every_command_has_offline_help_before_required_arguments`, `version_reports_the_package_version_and_a_commit`; language listing: `src/langs.rs` tests; init: `src/init.rs` tests.
 - Exit codes 0, 1 and 2: `tests/cli.rs`. `unreadable_file_reports_output_and_fail_on_error_status` proves the protected-file exit and diagnostic.

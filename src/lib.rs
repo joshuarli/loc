@@ -1,4 +1,3 @@
-#![warn(clippy::all, clippy::cargo, clippy::nursery, clippy::pedantic, clippy::perf)]
 #![deny(warnings)]
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]

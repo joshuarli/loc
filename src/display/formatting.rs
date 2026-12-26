@@ -48,7 +48,7 @@ impl FormatterContext {
 #[derive(Debug, Clone)]
 pub enum NumberFormatter {
 	Plain,
-	// Box to keep enum variant sizes balanced (clippy::large_enum_variant).
+	// Box to keep enum variant sizes balanced.
 	Formatted(Box<CustomFormat>),
 }
 
@@ -95,10 +95,6 @@ impl SizeFormatter {
 	}
 
 	#[must_use]
-	#[expect(
-		clippy::cast_precision_loss,
-		reason = "file sizes are display-only; sub-unit precision loss in the float division is acceptable"
-	)]
 	pub fn format(&self, size: u64) -> String {
 		let base: f64 = match self.style {
 			SizeStyle::Binary => 1024.0,

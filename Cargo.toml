@@ -49,6 +49,9 @@ serde = { version = "1.0.229", default-features = false, features = ["std", "der
 rstest = "0.29.1"
 rustybench = "0.6"
 
+[lints.rust]
+linker_messages = "allow"
+
 [profile.dev]
 incremental = false
 debug = "line-tables-only"

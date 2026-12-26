@@ -350,7 +350,6 @@ mod tests {
 		attributes.verdict(Path::new(path), &mut DirCache::default())
 	}
 
-	#[expect(clippy::unnecessary_wraps, reason = "compared with what `verdict` returns")]
 	fn generated(value: bool) -> Option<Verdict> {
 		Some(Verdict { generated: Some(value), ..Verdict::default() })
 	}

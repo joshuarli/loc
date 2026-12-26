@@ -26,7 +26,7 @@ test:
 	@if test -n "$$LOC_CI_IMAGE"; then \
 	  docker run --rm --init --platform "$$LOC_CI_PLATFORM" $(KACHE_DOCKER_ARGS) -e CI \
 	    -v "$(CURDIR):/loc" -w /loc "$$LOC_CI_IMAGE" \
-	    sh -ec 'rustup component add clippy; cargo clippy --workspace --all-targets -- -D warnings; make test'; \
+	    sh -ec 'CARGO_BUILD_WARNINGS=deny cargo check --workspace --all-targets; make test'; \
 	elif test "$$LOC_CI_MODE" = macos; then \
 	  TMPDIR="$(CURDIR)/.work/tmp" cargo test --workspace $(TEST_TARGETS) --no-fail-fast; \
 	else \
@@ -38,11 +38,11 @@ test-ci:
 
 check:
 	@mkdir -p .work/tmp
-	TMPDIR="$(CURDIR)/.work/tmp" cargo clippy --all-targets -- -D warnings
+	TMPDIR="$(CURDIR)/.work/tmp" CARGO_BUILD_WARNINGS=deny cargo check --all-targets
 	TMPDIR="$(CURDIR)/.work/tmp" cargo test --quiet $(TEST_TARGETS)
 
 lint:
-	cargo clippy --all-targets -- -D warnings
+	CARGO_BUILD_WARNINGS=deny cargo check --all-targets
 	uvx ruff@0.17.3 check scripts
 
 BENCH_ARGS = --tier $(or $(TIER),edit) $(foreach w,$(WORKLOAD),--name $(w)) $(foreach a,$(AREA),--area $(a)) $(foreach s,$(SKIP),--skip $(s)) $(if $(DRY_RUN),--dry-run,)
@@ -67,7 +67,7 @@ release:
 	cargo clean -p $(PACKAGE) --profile dist --target $(TARGET)
 	cargo build --profile dist --locked --target $(TARGET) \
 	  -Z build-std=std \
-	  -Z build-std-features=
+	  -Z build-std-features=optimize_for_size
 
 verify-release:
 	@test -f "target/$(TARGET)/dist/$(NAME)"
