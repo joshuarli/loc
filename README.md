@@ -103,7 +103,7 @@ Count many versions at once, for example to chart a repository's size over time:
 loc revisions v1.0.0 v1.1.0 v2.0.0
 ```
 
-`loc revisions` counts the whole repository at each revision and reports the totals and languages of each one. A file that several revisions share is counted once, so a long series costs little more than its first revision. Its JSON has a `revisions` list in the order you gave them, and each entry has a `revision`, `totals` and `languages`.
+`loc revisions` counts the whole repository at each revision and reports the totals and languages of each one. A file that several revisions share is counted once, so a long series costs far less than counting each revision alone. Its JSON has a `revisions` list in the order you gave them, and each entry has a `revision`, `totals` and `languages`.
 
 More examples:
 
