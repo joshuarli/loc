@@ -15,6 +15,7 @@ use crate::{
 use super::{
 	analyze::{AnalyzeArgs, SourceArgs, FormatArgs, ids},
 	diff::DiffArgs,
+	revisions::RevisionsArgs,
 };
 
 macro_rules! apply {
@@ -55,6 +56,15 @@ pub fn merge_config(mut config: Config, args: &AnalyzeArgs, seen: &HashSet<&'sta
 ///
 /// Returns an error when the merged config sets both include and exclude languages.
 pub fn merge_diff_config(config: Config, args: &DiffArgs, seen: &HashSet<&'static str>) -> Result<Config> {
+	merge_shared(config, &args.source, &args.format, seen)
+}
+
+/// Merge `loc revisions`'s arguments into `config`, as [`merge_config`] does for the main command.
+///
+/// # Errors
+///
+/// Returns an error when the merged config sets both include and exclude languages.
+pub fn merge_revisions_config(config: Config, args: &RevisionsArgs, seen: &HashSet<&'static str>) -> Result<Config> {
 	merge_shared(config, &args.source, &args.format, seen)
 }
 

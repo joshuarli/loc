@@ -22,6 +22,7 @@ mod human;
 mod json;
 mod options;
 mod report;
+mod revisions;
 mod table;
 
 use std::{io::Write, path::PathBuf};
@@ -33,6 +34,7 @@ pub use human::HumanFormatter;
 pub use json::{JsonCompactFormatter, JsonFormatter};
 pub use options::{IndentStyle, LanguageSortKey, NumberStyle, SizeStyle, SortDirection, Verbosity, ViewOptions};
 pub use report::ReportData;
+pub use revisions::write_revisions;
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::AnalysisResults;

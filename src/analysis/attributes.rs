@@ -28,11 +28,10 @@ pub struct Verdict {
 	pub language: Option<&'static Language>,
 }
 
-/// Where `.gitattributes` files come from: the disk, found as each directory is first seen, or given up front in tests.
+/// Where `.gitattributes` files come from: the disk, found as each directory is first seen, or given up front, as from a revision's tree.
 enum Source {
 	Disk,
 	/// Contents by the directory holding them.
-	#[cfg(test)]
 	Loaded(HashMap<PathBuf, Vec<u8>>),
 }
 
@@ -87,8 +86,7 @@ impl Attributes {
 	}
 
 	/// The attributes of the `.gitattributes` files given by their paths, with paths given to [`Attributes::verdict`] relative to the same root.
-	#[cfg(test)]
-	fn loaded(files: impl IntoIterator<Item = (PathBuf, Vec<u8>)>) -> Self {
+	pub fn loaded(files: impl IntoIterator<Item = (PathBuf, Vec<u8>)>) -> Self {
 		let files = files
 			.into_iter()
 			.map(|(path, contents)| (path.parent().map(Path::to_path_buf).unwrap_or_default(), contents))
@@ -190,7 +188,6 @@ impl Attributes {
 	fn with_own_rules(&self, parent: &Arc<Dir>, path: &Path, place: impl FnOnce() -> Place) -> Arc<Dir> {
 		let contents = match &self.source {
 			Source::Disk => fs::read(path.join(".gitattributes")).ok(),
-			#[cfg(test)]
 			Source::Loaded(files) => files.get(path).cloned(),
 		};
 		let Some(contents) = contents else {

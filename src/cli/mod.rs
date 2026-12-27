@@ -6,6 +6,7 @@ mod help;
 mod init;
 mod langs;
 mod merge;
+mod revisions;
 mod version;
 
 use std::{
@@ -17,6 +18,8 @@ use std::{
 
 use command::{CommandSpec, Flow, SubcommandSpec};
 use error::{CliError, is_broken_pipe, report_usage};
+
+use crate::display::OutputFormat;
 
 pub const BIN: &str = "loc";
 
@@ -61,6 +64,7 @@ pub static ROOT_SPEC: CommandSpec = CommandSpec {
 			spec: &diff::DIFF_SPEC,
 			run: diff::run,
 		},
+		SubcommandSpec { name: "revisions", spec: &revisions::REVISIONS_SPEC, run: revisions::run },
 		SubcommandSpec { name: "init", spec: &init::INIT_SPEC, run: init::run },
 	],
 	conflicts: &[
@@ -90,8 +94,8 @@ where
 	}
 }
 
-pub(super) fn color_enabled(is_terminal: bool, no_color: Option<&OsStr>) -> bool {
-	is_terminal && no_color.is_none_or(OsStr::is_empty)
+pub(super) fn color_enabled(output: OutputFormat, is_terminal: bool, no_color: Option<&OsStr>) -> bool {
+	output == OutputFormat::Human && is_terminal && no_color.is_none_or(OsStr::is_empty)
 }
 
 pub fn exit_with<A>(flow: Result<Flow<A>, CliError>, execute: impl FnOnce(A, HashSet<&'static str>) -> anyhow::Result<()>) -> ExitCode {
@@ -211,18 +215,19 @@ fn short_option_step(arg: &OsStr) -> Option<usize> {
 mod tests {
 	use super::*;
 
-	static INTERNAL_SPECS: &[&CommandSpec] = &[&ROOT_SPEC, &langs::LANGS_SPEC, &diff::DIFF_SPEC, &init::INIT_SPEC];
+	static INTERNAL_SPECS: &[&CommandSpec] = &[&ROOT_SPEC, &langs::LANGS_SPEC, &diff::DIFF_SPEC, &revisions::REVISIONS_SPEC, &init::INIT_SPEC];
 
 	fn all_specs() -> Vec<&'static CommandSpec> {
 		INTERNAL_SPECS.to_vec()
 	}
 
 	#[test]
-	fn color_is_enabled_only_on_a_terminal_without_no_color() {
-		assert!(super::color_enabled(true, None));
-		assert!(super::color_enabled(true, Some(OsStr::new(""))));
-		assert!(!super::color_enabled(true, Some(OsStr::new("1"))));
-		assert!(!super::color_enabled(false, None));
+	fn color_is_enabled_only_for_people_on_a_terminal_without_no_color() {
+		assert!(super::color_enabled(OutputFormat::Human, true, None));
+		assert!(super::color_enabled(OutputFormat::Human, true, Some(OsStr::new(""))));
+		assert!(!super::color_enabled(OutputFormat::Human, true, Some(OsStr::new("1"))));
+		assert!(!super::color_enabled(OutputFormat::Human, false, None));
+		assert!(!super::color_enabled(OutputFormat::Json, true, None));
 	}
 
 	#[test]
@@ -283,6 +288,7 @@ mod tests {
 				.chain(command.spec.example.iter().skip(2).map(OsString::from)).collect();
 			let parsed = match command.name {
 				"diff" => matches!(diff::parse("loc diff", args), Ok(Flow::Done(..))),
+				"revisions" => matches!(revisions::parse("loc revisions", args), Ok(Flow::Done(..))),
 				"init" => matches!(init::parse("loc init", args), Ok(Flow::Done(..))),
 				"langs" => matches!(langs::parse("loc langs", args), Ok(Flow::Done(..))),
 				name => panic!("add parser coverage for {name}"),
