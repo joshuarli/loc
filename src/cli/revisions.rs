@@ -26,7 +26,7 @@ const REV_POSITIONAL: PositionalSpec = PositionalSpec {
 };
 
 pub static REVISIONS_SPEC: CommandSpec = CommandSpec {
-	description: "Count lines in several versions of the current git repository, by language",
+	description: "Count lines in several versions of the current git repository: totals as text, and each language as JSON",
 	example: &["loc", "revisions", "HEAD~1", "HEAD"],
 	options: &[
 		analyze::CONFIG,

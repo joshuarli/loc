@@ -103,7 +103,7 @@ Count many versions at once, for example to chart a repository's size over time:
 loc revisions v1.0.0 v1.1.0 v2.0.0
 ```
 
-`loc revisions` counts the whole repository at each revision and reports the totals and languages of each one. A file that several revisions share is counted once, so a long series costs far less than counting each revision alone. Its JSON has a `revisions` list in the order you gave them, and each entry has a `revision`, `totals` and `languages`.
+`loc revisions` counts the whole repository at each revision and prints a table of their totals. A file that several revisions share is counted once, so a long series costs far less than counting each revision alone. Its JSON has a `revisions` list in the order you gave them, and each entry has a `revision`, `totals` and `languages`.
 
 More examples:
 
@@ -225,7 +225,7 @@ If you don't give a path, loc counts the current directory. If the path is `-`, 
 ## Subcommands
 
 - `diff <FROM> [PATH]`: compare counts by language between a git revision and the working tree, or another revision with `--to <REV>`.
-- `revisions <REV>...`: count the current git repository at each revision, by language.
+- `revisions <REV>...`: count the current git repository at each revision. JSON output also gives each language.
 - `langs`: list the supported languages.
 - `init`: write a configuration file that lists every setting.
 

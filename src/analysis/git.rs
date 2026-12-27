@@ -346,22 +346,23 @@ const BATCH: usize = 256;
 
 /// A record's mode, object id and path. `ls-files -s` prints "<mode> <object> <stage>\t<path>", `ls-tree` "<mode> <type> <object>\t<path>".
 fn parse_record<'a>(record: &'a [u8], snapshot: &Snapshot) -> Result<(&'a [u8], &'a [u8], &'a [u8])> {
-	parse_listed(record, matches!(snapshot, Snapshot::Revision(_)))
+	match snapshot {
+		Snapshot::Revision(_) => parse_tree_record(record),
+		Snapshot::WorkingTree { .. } => parse_listed(record, 1),
+	}
 }
 
 /// An `ls-tree` record's mode, object id and path.
 fn parse_tree_record(record: &[u8]) -> Result<(&[u8], &[u8], &[u8])> {
-	parse_listed(record, true)
+	parse_listed(record, 2)
 }
 
-fn parse_listed(record: &[u8], typed: bool) -> Result<(&[u8], &[u8], &[u8])> {
+/// A record's mode, the object id that is its field number `object`, counted from zero, and path.
+fn parse_listed(record: &[u8], object: usize) -> Result<(&[u8], &[u8], &[u8])> {
 	let tab = memchr::memchr(b'\t', record).context("unexpected git output")?;
 	let mut fields = record[..tab].split(|&b| b == b' ');
 	let mode = fields.next().context("unexpected git output")?;
-	if typed {
-		fields.next();
-	}
-	let object = fields.next().context("unexpected git output")?;
+	let object = fields.nth(object - 1).context("unexpected git output")?;
 	Ok((mode, object, &record[tab + 1..]))
 }
 
