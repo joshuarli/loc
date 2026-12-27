@@ -274,6 +274,112 @@ fn diff_reports_unknown_revisions_and_non_repositories() {
 	assert!(String::from_utf8(output.stderr).unwrap().contains("not a git repository"));
 }
 
+fn revisions_json(root: &Path, args: &[&str]) -> serde_json::Value {
+	let output = loc().current_dir(root).args(["--no-config", "revisions", "--no-config", "-o", "json"]).args(args).output().unwrap();
+	assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+	serde_json::from_slice(&output.stdout).unwrap()
+}
+
+/// Each language's name, files and code lines in one revision of a `loc revisions` report.
+fn revision_counts(report: &serde_json::Value, index: usize) -> Vec<(&str, u64, u64)> {
+	report["revisions"][index]["languages"]
+		.as_array()
+		.unwrap()
+		.iter()
+		.map(|l| (l["name"].as_str().unwrap(), l["file_count"].as_u64().unwrap(), l["lines"]["code"].as_u64().unwrap()))
+		.collect()
+}
+
+#[test]
+fn revisions_counts_the_whole_repository_at_each_one_from_any_directory() {
+	let root = diff_repo("revisions_counts_the_whole_repository");
+	let report = revisions_json(&root.join("src"), &["HEAD", "one", "HEAD^{tree}"]);
+	assert_eq!(report["schema_version"], 1);
+	assert_eq!(report["revisions"][1]["revision"], "one");
+	assert_eq!(revision_counts(&report, 0), [("Rust", 1, 3), ("Go", 1, 1)]);
+	assert_eq!(revision_counts(&report, 1), [("Python", 1, 2), ("Rust", 1, 1)]);
+	assert_eq!(revision_counts(&report, 2), revision_counts(&report, 0));
+	assert_eq!(report["revisions"][0]["totals"]["file_count"], 2);
+	// The same counts `loc diff` gives, when the attributes agree.
+	let diff = diff_json(&root, &["one", "--to", "HEAD"]);
+	assert_eq!(report["revisions"][0]["totals"], diff["totals"]["to"]);
+	assert_eq!(report["revisions"][1]["totals"], diff["totals"]["from"]);
+	let rust = revisions_json(&root, &["one", "-L", "rust"]);
+	assert_eq!(revision_counts(&rust, 0), [("Rust", 1, 1)]);
+}
+
+#[test]
+fn revisions_follows_the_gitattributes_of_each_tree_and_not_the_checkout() {
+	let root = scratch_dir("revisions_follows_the_gitattributes_of_each_tree");
+	let git = |args: &[&str]| {
+		let status = Command::new("git")
+			.current_dir(&root)
+			.args(["-c", "user.name=loc", "-c", "user.email=loc@example.com"])
+			.args(args)
+			.status()
+			.unwrap();
+		assert!(status.success(), "git {args:?}");
+	};
+	git(&["init", "-q"]);
+	for (dir, lines) in [("app", 1), ("lib", 2), ("lib/deep", 4)] {
+		fs::create_dir_all(root.join(dir)).unwrap();
+		fs::write(root.join(dir).join("main.rs"), "fn main() {}\n".repeat(lines)).unwrap();
+	}
+	let commit = |tag: &str| {
+		git(&["add", "-A"]);
+		git(&["commit", "-qm", tag]);
+		git(&["tag", tag]);
+	};
+	commit("plain");
+	fs::write(root.join(".gitattributes"), "lib/** linguist-vendored\n").unwrap();
+	commit("vendored");
+	fs::write(root.join("lib").join("deep").join(".gitattributes"), "*.rs -linguist-vendored\n").unwrap();
+	commit("nested");
+	fs::write(root.join("app").join("more.rs"), "fn more() {}\n").unwrap();
+	commit("more");
+
+	let tags = ["plain", "vendored", "nested", "more", "vendored", "plain"];
+	let expected = [7, 1, 1, 2, 1, 7];
+	let code = |report: &serde_json::Value| -> Vec<u64> {
+		(0..tags.len()).map(|index| revision_counts(report, index).iter().map(|(_, _, code)| code).sum()).collect()
+	};
+	let clean = revisions_json(&root, &tags);
+	assert_eq!(code(&clean), expected);
+	// Neither the checkout's rules nor a configuration file in it change what a revision counts.
+	fs::write(root.join(".gitattributes"), "* linguist-vendored\n").unwrap();
+	fs::write(root.join(".loc.toml"), "[analysis]\nexclude_languages = [\"Rust\"]\n").unwrap();
+	assert_eq!(revisions_json(&root, &tags), clean);
+	for (tag, expected) in tags.iter().zip(&expected) {
+		let alone = revisions_json(&root, &[tag]);
+		assert_eq!(revision_counts(&alone, 0), [("Rust", revision_counts(&alone, 0)[0].1, *expected)], "{tag}");
+	}
+}
+
+#[test]
+fn revisions_reports_what_it_cannot_read_and_prints_a_table() {
+	let root = diff_repo("revisions_reports_what_it_cannot_read");
+	let run = |args: &[&str]| loc().current_dir(&root).arg("revisions").args(args).output().unwrap();
+	let unknown = run(&["one", "no-such-revision"]);
+	assert_eq!(unknown.status.code(), Some(1));
+	assert!(String::from_utf8(unknown.stderr).unwrap().contains("no-such-revision"));
+	let missing = run(&[]);
+	assert_eq!(missing.status.code(), Some(2));
+	assert!(String::from_utf8(missing.stderr).unwrap().contains("<REV>"));
+	let human = String::from_utf8(run(&["one", "HEAD", "-o", "human"]).stdout).unwrap();
+	let row = human.lines().find(|line| line.trim_start().starts_with("one")).unwrap();
+	assert_eq!(row.split_whitespace().take(5).collect::<Vec<_>>(), ["one", "2", "5", "3", "1"], "{human}");
+
+	let object = Command::new("git").current_dir(&root).args(["rev-parse", "one:tool.py"]).output().unwrap().stdout;
+	let object = String::from_utf8(object).unwrap();
+	let (dir, name) = object.trim().split_at(2);
+	fs::remove_file(root.join(".git").join("objects").join(dir).join(name)).unwrap();
+	let broken = run(&["one"]);
+	assert_eq!(broken.status.code(), Some(1));
+	assert!(broken.stdout.is_empty());
+	assert!(String::from_utf8(broken.stderr).unwrap().contains("tool.py"));
+	assert!(run(&["HEAD"]).status.success());
+}
+
 #[test]
 fn several_paths_are_counted_together_once() {
 	let root = scratch_dir("several_paths_are_counted_together_once");
@@ -615,7 +721,7 @@ fn top_level_help_is_complete_and_has_owned_footer() {
 	assert_eq!(short.stdout, long.stdout);
 	let stdout = String::from_utf8(long.stdout).unwrap();
 	assert!(stdout.contains("Usage:\n  loc [OPTIONS] [PATH]...\n  loc <COMMAND>"), "{stdout}");
-	for marker in ["-h, --help", "-V, --version", "--json", "loc langs\n", "loc diff\n", "loc init\n", "<FROM>", "--to <REV>", "--force", "[default: .loc.toml]", "loc src", "loc langs", "loc diff HEAD", "loc init"] {
+	for marker in ["-h, --help", "-V, --version", "--json", "loc langs\n", "loc diff\n", "loc revisions\n", "loc init\n", "<FROM>", "<REV>...", "--to <REV>", "--force", "[default: .loc.toml]", "loc src", "loc langs", "loc diff HEAD", "loc init"] {
 		assert!(stdout.contains(marker), "missing {marker}: {stdout}");
 	}
 	assert_eq!(stdout.matches("-h, --help").count(), 1);
@@ -637,7 +743,7 @@ fn bare_invocation_still_counts_the_current_directory() {
 
 #[test]
 fn every_command_has_offline_help_before_required_arguments() {
-	for (command, marker) in [("diff", "--to <REV>"), ("langs", "List all supported programming languages"), ("init", "--force")] {
+	for (command, marker) in [("diff", "--to <REV>"), ("revisions", "<REV>..."), ("langs", "List all supported programming languages"), ("init", "--force")] {
 		for flag in ["-h", "--help"] {
 			let output = loc().args([command, flag]).output().unwrap();
 			assert!(output.status.success(), "{command} {flag}");

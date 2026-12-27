@@ -97,6 +97,14 @@ loc diff v1.0.0 --to v2.0.0   # two revisions
 
 For each language, `loc diff` shows the files, lines, code, comments, and blanks in both versions, and the change. Both sides count the files git tracks, with the same filters, so only real changes appear.
 
+Count many versions at once, for example to chart a repository's size over time:
+
+```bash
+loc revisions v1.0.0 v1.1.0 v2.0.0
+```
+
+`loc revisions` counts the whole repository at each revision and reports the totals and languages of each one. A file that several revisions share is counted once, so a long series costs little more than its first revision. Its JSON has a `revisions` list in the order you gave them, and each entry has a `revision`, `totals` and `languages`.
+
 More examples:
 
 ```bash
@@ -217,6 +225,7 @@ If you don't give a path, loc counts the current directory. If the path is `-`, 
 ## Subcommands
 
 - `diff <FROM> [PATH]`: compare counts by language between a git revision and the working tree, or another revision with `--to <REV>`.
+- `revisions <REV>...`: count the current git repository at each revision, by language.
 - `langs`: list the supported languages.
 - `init`: write a configuration file that lists every setting.
 
@@ -319,7 +328,7 @@ lib/libc/**          linguist-vendored
 
 loc reads the `.gitattributes` files in the directories it counts, and in the directories above them up to the repository root. A file in a deeper directory overrides one higher up, and within a file, later lines override earlier ones. Macros, such as `[attr]generated linguist-generated`, are expanded.
 
-With `--git` and `loc diff`, the working tree's `.gitattributes` files apply to every revision, so both sides of a comparison follow the same rules.
+With `--git` and `loc diff`, the working tree's `.gitattributes` files apply to every revision, so both sides of a comparison follow the same rules. `loc revisions` instead judges each revision by the `.gitattributes` files in that revision's own tree. With `--no-config`, a revision's counts then depend only on its tree and the `loc` version.
 
 To ignore linguist attributes, pass `--no-gitattributes`.
 

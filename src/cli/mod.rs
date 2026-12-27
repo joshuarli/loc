@@ -6,6 +6,7 @@ mod help;
 mod init;
 mod langs;
 mod merge;
+mod revisions;
 mod version;
 
 use std::{
@@ -61,6 +62,7 @@ pub static ROOT_SPEC: CommandSpec = CommandSpec {
 			spec: &diff::DIFF_SPEC,
 			run: diff::run,
 		},
+		SubcommandSpec { name: "revisions", spec: &revisions::REVISIONS_SPEC, run: revisions::run },
 		SubcommandSpec { name: "init", spec: &init::INIT_SPEC, run: init::run },
 	],
 	conflicts: &[
@@ -211,7 +213,7 @@ fn short_option_step(arg: &OsStr) -> Option<usize> {
 mod tests {
 	use super::*;
 
-	static INTERNAL_SPECS: &[&CommandSpec] = &[&ROOT_SPEC, &langs::LANGS_SPEC, &diff::DIFF_SPEC, &init::INIT_SPEC];
+	static INTERNAL_SPECS: &[&CommandSpec] = &[&ROOT_SPEC, &langs::LANGS_SPEC, &diff::DIFF_SPEC, &revisions::REVISIONS_SPEC, &init::INIT_SPEC];
 
 	fn all_specs() -> Vec<&'static CommandSpec> {
 		INTERNAL_SPECS.to_vec()
@@ -283,6 +285,7 @@ mod tests {
 				.chain(command.spec.example.iter().skip(2).map(OsString::from)).collect();
 			let parsed = match command.name {
 				"diff" => matches!(diff::parse("loc diff", args), Ok(Flow::Done(..))),
+				"revisions" => matches!(revisions::parse("loc revisions", args), Ok(Flow::Done(..))),
 				"init" => matches!(init::parse("loc init", args), Ok(Flow::Done(..))),
 				"langs" => matches!(langs::parse("loc langs", args), Ok(Flow::Done(..))),
 				name => panic!("add parser coverage for {name}"),

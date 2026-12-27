@@ -10,7 +10,7 @@ use super::{
 	table::{self, Row as TableRow, Table, Tone},
 };
 use crate::{
-	analysis::{AnalysisResults, LineCounts},
+	analysis::{AnalysisResults, LineCounts, stats::LanguageStats},
 	langs::LANGUAGES,
 };
 
@@ -19,10 +19,20 @@ const SCHEMA_VERSION: u32 = 2;
 
 /// One version's counts for a language, or for everything.
 #[derive(Clone, Copy, Default, Serialize)]
-struct Side {
-	file_count: u64,
-	lines: LineCounts,
-	bytes: u64,
+pub(super) struct Side {
+	pub(super) file_count: u64,
+	pub(super) lines: LineCounts,
+	pub(super) bytes: u64,
+}
+
+impl Side {
+	pub(super) fn of_language(stats: &LanguageStats) -> Self {
+		Self { file_count: stats.files(), lines: *stats.counts(), bytes: stats.size() }
+	}
+
+	pub(super) fn of_all(results: &AnalysisResults) -> Self {
+		Self { file_count: results.total_files(), lines: *results.counts(), bytes: results.total_size() }
+	}
 }
 
 struct Row {
@@ -66,11 +76,7 @@ struct Diff<'a> {
 impl<'a> Diff<'a> {
 	fn new(versions: &Versions<'a>, path: &Path, options: ViewOptions) -> Self {
 		let side = |results: &AnalysisResults, index| {
-			results.languages().find(|(lang, _)| lang.index == index).map(|(_, stats)| Side {
-				file_count: stats.files(),
-				lines: *stats.counts(),
-				bytes: stats.size(),
-			})
+			results.languages().find(|(lang, _)| lang.index == index).map(|(_, stats)| Side::of_language(stats))
 		};
 		let mut rows: Vec<Row> = LANGUAGES
 			.iter()
@@ -93,16 +99,11 @@ impl<'a> Diff<'a> {
 		if let Some(n) = options.top_languages {
 			rows.truncate(n);
 		}
-		let totals = |results: &AnalysisResults| Side {
-			file_count: results.total_files(),
-			lines: *results.counts(),
-			bytes: results.total_size(),
-		};
 		Self {
 			path: path.display().to_string(),
 			from_name: versions.from_name,
 			to_name: versions.to_name,
-			totals: (totals(versions.from), totals(versions.to)),
+			totals: (Side::of_all(versions.from), Side::of_all(versions.to)),
 			hidden: total - rows.len(),
 			rows,
 		}
