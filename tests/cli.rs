@@ -274,6 +274,16 @@ fn diff_reports_unknown_revisions_and_non_repositories() {
 	assert!(String::from_utf8(output.stderr).unwrap().contains("not a git repository"));
 }
 
+fn git_in(root: &Path, args: &[&str]) {
+	let status = Command::new("git")
+		.current_dir(root)
+		.args(["-c", "user.name=loc", "-c", "user.email=loc@example.com"])
+		.args(args)
+		.status()
+		.unwrap();
+	assert!(status.success(), "git {args:?}");
+}
+
 fn revisions_json(root: &Path, args: &[&str]) -> serde_json::Value {
 	let output = loc().current_dir(root).args(["--no-config", "revisions", "--no-config", "-o", "json"]).args(args).output().unwrap();
 	assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
@@ -311,15 +321,7 @@ fn revisions_counts_the_whole_repository_at_each_one_from_any_directory() {
 #[test]
 fn revisions_follows_the_gitattributes_of_each_tree_and_not_the_checkout() {
 	let root = scratch_dir("revisions_follows_the_gitattributes_of_each_tree");
-	let git = |args: &[&str]| {
-		let status = Command::new("git")
-			.current_dir(&root)
-			.args(["-c", "user.name=loc", "-c", "user.email=loc@example.com"])
-			.args(args)
-			.status()
-			.unwrap();
-		assert!(status.success(), "git {args:?}");
-	};
+	let git = |args: &[&str]| git_in(&root, args);
 	git(&["init", "-q"]);
 	for (dir, lines) in [("app", 1), ("lib", 2), ("lib/deep", 4)] {
 		fs::create_dir_all(root.join(dir)).unwrap();
@@ -353,6 +355,37 @@ fn revisions_follows_the_gitattributes_of_each_tree_and_not_the_checkout() {
 		let alone = revisions_json(&root, &[tag]);
 		assert_eq!(revision_counts(&alone, 0), [("Rust", revision_counts(&alone, 0)[0].1, *expected)], "{tag}");
 	}
+}
+
+#[test]
+fn revisions_judges_a_shared_directory_by_each_tree_s_own_rules() {
+	let root = diff_repo("revisions_judges_a_shared_directory");
+	let git = |args: &[&str]| git_in(&root, args);
+	fs::remove_file(root.join("src").join("scratch.rs")).unwrap();
+	for (tag, vendored) in [("no-go", "lib.go"), ("no-rust", "main.rs")] {
+		fs::write(root.join(".gitattributes"), format!("src/{vendored} linguist-vendored\n")).unwrap();
+		git(&["add", "-A"]);
+		git(&["commit", "-qm", tag]);
+		git(&["tag", tag]);
+	}
+	let report = revisions_json(&root, &["no-go", "no-rust"]);
+	assert_eq!(revision_counts(&report, 0), [("Rust", 1, 4)]);
+	assert_eq!(revision_counts(&report, 1), [("Go", 1, 1)]);
+}
+
+#[cfg(unix)]
+#[test]
+fn snapshots_count_neither_symlinks_nor_excluded_files() {
+	let root = diff_repo("snapshots_count_neither_symlinks");
+	std::os::unix::fs::symlink("main.rs", root.join("src").join("link.rs")).unwrap();
+	let git = |args: &[&str]| git_in(&root, args);
+	git(&["add", "src/link.rs"]);
+	git(&["commit", "-qm", "link"]);
+	let report = revisions_json(&root, &["HEAD"]);
+	assert_eq!(revision_counts(&report, 0), [("Rust", 1, 3), ("Go", 1, 1)]);
+	assert_eq!(diff_json(&root, &["one", "--to", "HEAD"])["totals"]["to"], report["revisions"][0]["totals"]);
+	let excluded = revisions_json(&root, &["HEAD", "-e", "src/main.rs"]);
+	assert_eq!(revision_counts(&excluded, 0), [("Go", 1, 1)]);
 }
 
 #[test]

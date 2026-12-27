@@ -143,7 +143,7 @@ pub fn execute(args: &DiffArgs, seen: &HashSet<&'static str>) -> Result<()> {
 	let is_terminal = io::stdout().is_terminal();
 	let output = crate::display::OutputFormat::resolve(config.display.output, is_terminal);
 	let mut view_options: crate::display::ViewOptions = (&config).into();
-	view_options.color = output == crate::display::OutputFormat::Human && crate::cli::color_enabled(is_terminal, std::env::var_os("NO_COLOR").as_deref());
+	view_options.color = crate::cli::color_enabled(output, is_terminal, std::env::var_os("NO_COLOR").as_deref());
 	let mut stdout = io::BufWriter::new(io::stdout().lock());
 	crate::display::write_diff(output, &versions, path, view_options, &mut stdout)?;
 	stdout.flush()?;
