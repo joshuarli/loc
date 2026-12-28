@@ -15,9 +15,12 @@ class SelectionTests(unittest.TestCase):
         for path in ('build/unknown.txt', 'builder/render.rs'):
             self.assertEqual(classify(path, 'A', config), 'unclassified')
 
-    def test_actions_lock_selects_no_mutants(self) -> None:
+    def test_policy_workflow_and_actions_lock_select_no_mutants(self) -> None:
         config = tomllib.loads(CONFIG.read_text(encoding='utf-8'))
-        path = '.github/workflows/actions.lock'
-        kind = classify(path, 'A', config)
-        self.assertEqual(kind, 'irrelevant')
-        self.assertEqual(scope_for({path: kind}, config), set())
+        for path in ('.github/workflows/actions.lock', '.github/workflows/fleet-policy.yml'):
+            with self.subTest(path=path):
+                kind = classify(path, 'A', config)
+                self.assertEqual(kind, 'irrelevant')
+                self.assertEqual(scope_for({path: kind}, config), set())
+        self.assertEqual(classify('.github/workflows/unknown.yml', 'A', config), 'unclassified')
+        self.assertEqual(classify('.github/workflows/ci.yml', 'M', config), 'gate')
