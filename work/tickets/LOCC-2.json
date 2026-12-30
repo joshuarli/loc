@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/loc",
+    "id": "LOCC-2"
+  },
+  "title": "Make benchmark comparisons attributable and paired",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The stored baseline is host-specific; selective runs do not perform interleaved revision comparisons or collect profiler, syscall and process-footprint evidence. Busy-host measurements are not absolute performance verdicts.",
+  "recommendation": "Qualify paired comparisons across revisions, host readiness and separate CPU, allocation and I/O attribution for the representative workloads.",
+  "scope": [
+    "benches/baseline.json",
+    "tools/bench.py"
+  ]
+}

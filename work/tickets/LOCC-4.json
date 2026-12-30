@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/loc",
+    "id": "LOCC-4"
+  },
+  "title": "Avoid the cargo-binstall fallback for aarch64 mutation runs",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The `Shebang mutation` workflow still runs on every pull request. Docs-only changes are now classified as irrelevant, and PR #61 classified `.github/workflows/actions.lock` as irrelevant, so these changes select no mutants and pass. The workflow still installs cargo-mutants 27.1.0 through `taiki-e/install-action`; its aarch64 Linux fallback to cargo-binstall remains the outstanding concern. Where: .github/workflows/mutation-trial.yml; Makefile mutants-diff.",
+  "recommendation": "Install cargo-mutants from a pinned owned or cargo source rather than through install-action's aarch64 fallback.",
+  "scope": [
+    ".github/workflows/mutation-trial.yml",
+    "Makefile"
+  ]
+}

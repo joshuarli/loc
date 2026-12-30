@@ -1,0 +1,16 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/loc",
+    "id": "LOCC-3"
+  },
+  "title": "Qualify x86 scanner mutation coverage",
+  "priority": "P2",
+  "state": "open",
+  "problem": "Unproven: ARM mutation runs cannot exercise the x86 AVX2 scanner decisions; scanner tests return early when the required CPU features are absent, so those runs do not establish x86 coverage. Where: src/analysis/masks.rs::BlockScanner and scan_block.",
+  "recommendation": "On an x86 host with AVX2, POPCNT, LZCNT and BMI1, exercise the scanner boundary tests and assess the x86-specific mutation survivors; add behavioral coverage where they expose a real gap.",
+  "scope": [
+    "src/analysis/masks.rs"
+  ]
+}
