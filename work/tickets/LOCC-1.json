@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/loc",
+    "id": "LOCC-1"
+  },
+  "title": "Benchmark real CLI journeys and validate completed work",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The existing generated-tree and fixture workloads discard counts without a correctness oracle and omit CLI startup, filtering, stdin, diff, process memory and I/O; in-memory cases are synthetic. Encoding sample-length mutations in count_as remain unqualified. Where: benches/bench.rs and src/analysis.rs::bench::count_as.",
+  "recommendation": "Add representative CLI workloads with literal output and completed-work checks, cover encoding sample boundaries in the benchmark helper, and record process-wide CPU, memory and I/O separately from timing.",
+  "scope": [
+    "benches/bench.rs",
+    "src/analysis.rs"
+  ]
+}
