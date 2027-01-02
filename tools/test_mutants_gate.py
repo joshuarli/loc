@@ -7,7 +7,7 @@ from mutants_gate import CONFIG, classify, scope_for
 class SelectionTests(unittest.TestCase):
     def test_build_modules_select_the_full_scope(self) -> None:
         config = tomllib.loads(CONFIG.read_text(encoding='utf-8'))
-        for path in ('build/config.rs', 'build/render.rs', 'build/validate.rs'):
+        for path in ('build/config.rs', 'build/render.rs', 'build/validate.rs', 'sdk/usr/lib/libSystem.tbd'):
             with self.subTest(path=path):
                 kind = classify(path, 'M', config)
                 self.assertEqual(kind, 'build configuration')
