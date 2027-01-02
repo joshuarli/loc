@@ -43,7 +43,7 @@ def classify(path, status, config):
         return 'deleted production' if status == 'D' else 'production'
     if (
         path in {'.gitignore', 'Dockerfile', 'rust-toolchain', 'rust-toolchain.toml'}
-        or path.startswith('.cargo/')
+        or path.startswith(('.cargo/', 'sdk/'))
         or (path.startswith('build/') and path.endswith('.rs'))
         or Path(path).name in {'Cargo.toml', 'Cargo.lock', 'build.rs'}
     ):
